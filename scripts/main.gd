@@ -273,7 +273,7 @@ func _create_hud() -> void:
 	panel.position = Vector2(18, 18)
 	panel.custom_minimum_size = Vector2(390, 150)
 	var label := Label.new()
-	label.text = "DIRT WORLD  |  PROTÓTIPO 0.2\nWASD / setas: mover máquina\nQ / E: girar cabine\nR / F: levantar/baixar lança\nT / G: mover braço\nY / H: fechar/abrir caçamba"
+	label.text = "DIRT WORLD  |  PROTÓTIPO 0.3\nWASD / setas: mover máquina\nQ / E: girar cabine\nR / F: levantar/baixar lança\nT / G: mover braço\nY / H: fechar/abrir caçamba"
 	label.add_theme_font_size_override("font_size", 16)
 	panel.add_child(label)
 	layer.add_child(panel)
