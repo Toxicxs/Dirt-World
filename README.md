@@ -2,10 +2,11 @@
 
 Realistic open-world construction simulator for Android and PC, built with Godot 4.
 
-## Current prototype
-- Initial 3D outdoor test scene with directional sunlight and sky.
-- Placeholder construction vehicle with third-person camera.
-- WASD and arrow-key movement.
+## Current prototype 0.3
+- 3D outdoor test scene with directional sunlight and sky.
+- Detailed procedural excavator model: crawler track shoes, drive wheels, rollers, upper chassis, counterweight, engine cover, exhaust, cab frame, tinted windows, seat, work lights and warning beacon.
+- Articulated boom, dipper arm and bucket with visible hydraulic cylinders, chrome rods, cutting edge and bucket teeth.
+- Third-person camera and keyboard controls for driving, cab rotation and hydraulics.
 - Lightweight GitHub Actions headless project validation.
 
 ## Run locally
@@ -21,4 +22,4 @@ Realistic open-world construction simulator for Android and PC, built with Godot
 5. Open-world regions, missions and economy.
 6. Android and Windows export pipelines.
 
-The current terrain and vehicle are greybox placeholders, not final production assets.
+The excavator is currently a detailed procedural prototype built from Godot 3D meshes. It is not yet a manufacturer-grade imported asset. Terrain deformation, mobile touch controls, sound, other machine types and final optimized asset packs remain future milestones.
