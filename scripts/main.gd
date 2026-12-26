@@ -86,58 +86,138 @@ func _create_ground() -> void:
 
 func _create_vehicle() -> void:
 	vehicle = CharacterBody3D.new()
-	vehicle.name = "StarterExcavator"
+	vehicle.name = "DetailedExcavator"
 	vehicle.position = Vector3(0, 1.0, 0)
+	var chassis := _make_box("SteelUndercarriage", Vector3(2.1, 0.5, 2.8), Color(0.15, 0.16, 0.15))
+	chassis.position.y = -0.25
+	vehicle.add_child(chassis)
 
-	var undercarriage := _make_box("Undercarriage", Vector3(2.35, 0.48, 3.55), Color(0.12, 0.13, 0.12))
-	undercarriage.position.y = -0.2
-	vehicle.add_child(undercarriage)
-
+	# Esteiras com rodas, roletes e sapatas individuais.
 	for side in [-1.0, 1.0]:
-		var track := _make_box("Track", Vector3(0.48, 0.78, 3.65), Color(0.08, 0.09, 0.085))
-		track.position = Vector3(side * 1.25, -0.12, 0.0)
+		var track := _make_box("TrackBelt", Vector3(0.55, 0.78, 3.7), Color(0.07, 0.08, 0.075))
+		track.position = Vector3(side * 1.2, -0.2, 0)
 		vehicle.add_child(track)
+		for z in [-1.52, 1.52]:
+			var wheel := _make_cylinder("DriveWheel", 0.46, 0.38, Color(0.17, 0.18, 0.17))
+			wheel.position = Vector3(side * 1.22, -0.2, z)
+			wheel.rotation.z = PI / 2.0
+			vehicle.add_child(wheel)
+		for i in range(5):
+			var roller := _make_cylinder("TrackRoller", 0.2, 0.4, Color(0.25, 0.26, 0.24))
+			roller.position = Vector3(side * 1.24, -0.32, -1.0 + i * 0.5)
+			roller.rotation.z = PI / 2.0
+			vehicle.add_child(roller)
+		for i in range(20):
+			var shoe := _make_box("IndividualTrackShoe", Vector3(0.59, 0.11, 0.16), Color(0.11, 0.12, 0.11))
+			shoe.position = Vector3(side * 1.21, -0.2 + (0.48 if i % 2 == 0 else -0.48), -1.68 + i * 0.17)
+			vehicle.add_child(shoe)
 
 	cabin = Node3D.new()
 	cabin.name = "RotatingCabin"
-	cabin.position = Vector3(0, 0.25, 0.25)
+	cabin.position = Vector3(0, 0.15, 0.2)
 	vehicle.add_child(cabin)
+	var deck := _make_box("UpperDeck", Vector3(2.0, 0.48, 2.7), MACHINE_YELLOW)
+	deck.position.y = 0.25
+	cabin.add_child(deck)
+	var counterweight := _make_box("RearCounterweight", Vector3(1.72, 0.82, 0.92), Color(0.75, 0.49, 0.05))
+	counterweight.position = Vector3(0, 0.78, 0.86)
+	cabin.add_child(counterweight)
+	var engine_cover := _make_box("EngineCover", Vector3(1.48, 0.38, 0.75), Color(0.9, 0.63, 0.08))
+	engine_cover.position = Vector3(0, 1.02, 0.92)
+	cabin.add_child(engine_cover)
+	var exhaust := _make_cylinder("Exhaust", 0.07, 0.42, Color(0.12, 0.13, 0.12))
+	exhaust.position = Vector3(-0.52, 1.42, 0.95)
+	cabin.add_child(exhaust)
 
-	var upper_body := _make_box("UpperBody", Vector3(1.85, 0.55, 2.0), MACHINE_YELLOW)
-	upper_body.position.y = 0.25
-	cabin.add_child(upper_body)
+	# Cabine com vidros fumê, colunas, teto, assento e degrau.
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color(0.12, 0.25, 0.29, 0.5)
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.roughness = 0.15
+	var roof := _make_box("CabRoof", Vector3(1.58, 0.16, 1.58), MACHINE_YELLOW)
+	roof.position = Vector3(0, 1.95, -0.38)
+	cabin.add_child(roof)
+	for x in [-0.68, 0.68]:
+		for z in [-1.02, 0.26]:
+			var post := _make_box("CabSafetyPillar", Vector3(0.09, 1.28, 0.09), Color(0.17, 0.18, 0.17))
+			post.position = Vector3(x, 1.29, z)
+			cabin.add_child(post)
+	var windshield := _make_box("WindshieldGlass", Vector3(1.22, 1.1, 0.035), Color(0.12, 0.25, 0.29))
+	windshield.position = Vector3(0, 1.3, -1.0)
+	windshield.material_override = glass
+	cabin.add_child(windshield)
+	for side in [-1.0, 1.0]:
+		var window := _make_box("SideWindowGlass", Vector3(0.035, 1.08, 1.12), Color(0.12, 0.25, 0.29))
+		window.position = Vector3(side * 0.67, 1.3, -0.38)
+		window.material_override = glass
+		cabin.add_child(window)
+	var seat := _make_box("OperatorSeat", Vector3(0.52, 0.58, 0.48), Color(0.08, 0.09, 0.08))
+	seat.position = Vector3(0, 1.02, -0.12)
+	cabin.add_child(seat)
+	var step := _make_box("AccessStep", Vector3(0.65, 0.12, 0.3), Color(0.18, 0.19, 0.18))
+	step.position = Vector3(0.95, 0.2, -0.45)
+	cabin.add_child(step)
 
-	var cab_mesh := _make_box("OperatorCab", Vector3(1.35, 1.25, 1.35), Color(0.15, 0.2, 0.19))
-	cab_mesh.position = Vector3(0, 1.05, 0.35)
-	cabin.add_child(cab_mesh)
-
+	# Lança articulada, braço, cilindros hidráulicos e caçamba com dentes.
 	var boom_base := _make_box("BoomBase", Vector3(0.9, 0.65, 0.75), MACHINE_YELLOW)
-	boom_base.position = Vector3(0, 0.65, -0.7)
+	boom_base.position = Vector3(0, 0.7, -0.85)
 	cabin.add_child(boom_base)
-
 	boom_pivot = Node3D.new()
 	boom_pivot.name = "BoomPivot"
-	boom_pivot.position = Vector3(0, 0.75, -0.85)
+	boom_pivot.position = Vector3(0, 0.82, -0.92)
 	cabin.add_child(boom_pivot)
-	var boom := _make_box("MainBoom", Vector3(0.42, 0.42, 2.15), MACHINE_YELLOW)
-	boom.position.z = -1.0
+	var boom := _make_box("MainBoom", Vector3(0.52, 0.48, 2.15), MACHINE_YELLOW)
+	boom.position.z = -1.02
 	boom_pivot.add_child(boom)
+	var boom_reinforcement := _make_box("BoomReinforcement", Vector3(0.58, 0.16, 1.45), Color(0.92, 0.67, 0.12))
+	boom_reinforcement.position = Vector3(0, 0.25, -0.95)
+	boom_pivot.add_child(boom_reinforcement)
+	var boom_piston := _make_cylinder("BoomHydraulicCylinder", 0.1, 1.1, Color(0.18, 0.19, 0.18))
+	boom_piston.position = Vector3(0.36, -0.12, -0.72)
+	boom_piston.rotation.x = PI / 2.0
+	boom_pivot.add_child(boom_piston)
+	var boom_rod := _make_cylinder("BoomChromeRod", 0.045, 0.85, Color(0.76, 0.78, 0.76))
+	boom_rod.position = Vector3(0.36, -0.12, -1.3)
+	boom_rod.rotation.x = PI / 2.0
+	boom_pivot.add_child(boom_rod)
 
 	arm_pivot = Node3D.new()
 	arm_pivot.name = "ArmPivot"
 	arm_pivot.position.z = -2.0
 	boom_pivot.add_child(arm_pivot)
-	var arm := _make_box("DipperArm", Vector3(0.32, 0.32, 1.75), Color(0.91, 0.66, 0.1))
+	var arm := _make_box("DipperArm", Vector3(0.36, 0.38, 1.72), Color(0.91, 0.66, 0.1))
 	arm.position.z = -0.82
 	arm_pivot.add_child(arm)
-
+	var arm_piston := _make_cylinder("ArmHydraulicCylinder", 0.08, 0.86, Color(0.18, 0.19, 0.18))
+	arm_piston.position = Vector3(-0.27, 0.13, -0.75)
+	arm_piston.rotation.x = PI / 2.0
+	arm_pivot.add_child(arm_piston)
+	var arm_rod := _make_cylinder("ArmChromeRod", 0.04, 0.68, Color(0.76, 0.78, 0.76))
+	arm_rod.position = Vector3(-0.27, 0.13, -1.17)
+	arm_rod.rotation.x = PI / 2.0
+	arm_pivot.add_child(arm_rod)
 	bucket_pivot = Node3D.new()
 	bucket_pivot.name = "BucketPivot"
 	bucket_pivot.position.z = -1.62
 	arm_pivot.add_child(bucket_pivot)
-	var bucket := _make_box("Bucket", Vector3(0.78, 0.58, 0.72), Color(0.22, 0.24, 0.23))
-	bucket.position = Vector3(0, -0.12, -0.28)
+	var bucket := _make_box("BucketShell", Vector3(0.86, 0.52, 0.68), Color(0.2, 0.22, 0.21))
+	bucket.position = Vector3(0, -0.14, -0.28)
 	bucket_pivot.add_child(bucket)
+	var cutting_edge := _make_box("BucketCuttingEdge", Vector3(0.92, 0.12, 0.16), Color(0.52, 0.54, 0.51))
+	cutting_edge.position = Vector3(0, -0.38, -0.48)
+	bucket_pivot.add_child(cutting_edge)
+	for i in range(5):
+		var tooth := _make_box("BucketTooth", Vector3(0.12, 0.16, 0.24), Color(0.62, 0.63, 0.6))
+		tooth.position = Vector3(-0.36 + i * 0.18, -0.43, -0.62)
+		bucket_pivot.add_child(tooth)
+
+	for side in [-1.0, 1.0]:
+		var lamp := _make_box("WorkLight", Vector3(0.26, 0.15, 0.12), Color(0.95, 0.96, 0.8))
+		lamp.position = Vector3(side * 0.55, 2.05, -0.92)
+		cabin.add_child(lamp)
+	var beacon := _make_cylinder("AmberWarningBeacon", 0.09, 0.18, Color(1.0, 0.48, 0.03))
+	beacon.position = Vector3(0.45, 2.13, 0.15)
+	cabin.add_child(beacon)
 
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
@@ -146,6 +226,22 @@ func _create_vehicle() -> void:
 	collision.position.y = -0.05
 	vehicle.add_child(collision)
 	add_child(vehicle)
+
+func _make_cylinder(part_name: String, radius: float, height: float, color: Color) -> MeshInstance3D:
+	var part := MeshInstance3D.new()
+	part.name = part_name
+	var cylinder := CylinderMesh.new()
+	cylinder.top_radius = radius
+	cylinder.bottom_radius = radius
+	cylinder.height = height
+	cylinder.radial_segments = 16
+	part.mesh = cylinder
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.metallic = 0.42
+	material.roughness = 0.48
+	part.material_override = material
+	return part
 
 func _make_box(part_name: String, dimensions: Vector3, color: Color) -> MeshInstance3D:
 	var part := MeshInstance3D.new()
