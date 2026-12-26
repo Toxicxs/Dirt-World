@@ -10,6 +10,7 @@ var move_speed := 10.0
 var mobile_controls := false
 
 func _ready() -> void:
+	_setup_input()
 	_create_environment()
 	_create_ground()
 	_create_vehicle()
@@ -125,3 +126,21 @@ func _physics_process(delta: float) -> void:
 	else:
 		vehicle.velocity.y = 0.0
 	vehicle.move_and_slide()
+
+
+func _setup_input() -> void:
+	_add_key_action("move_forward", KEY_W)
+	_add_key_action("move_back", KEY_S)
+	_add_key_action("move_left", KEY_A)
+	_add_key_action("move_right", KEY_D)
+	_add_key_action("move_forward", KEY_UP)
+	_add_key_action("move_back", KEY_DOWN)
+	_add_key_action("move_left", KEY_LEFT)
+	_add_key_action("move_right", KEY_RIGHT)
+
+func _add_key_action(action_name: String, keycode: Key) -> void:
+	if not InputMap.has_action(action_name):
+		InputMap.add_action(action_name)
+	var event := InputEventKey.new()
+	event.physical_keycode = keycode
+	InputMap.action_add_event(action_name, event)
