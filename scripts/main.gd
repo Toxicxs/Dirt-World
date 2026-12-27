@@ -59,25 +59,53 @@ func _create_environment() -> void:
 	add_child(world_env)
 
 func _create_ground() -> void:
-	var ground := StaticBody3D.new()
-	ground.name = "TerrainPrototype"
-	var mesh := MeshInstance3D.new()
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(WORLD_SIZE, WORLD_SIZE)
-	mesh.mesh = plane
+	# Terreno procedural em malha: relevo suave nas bordas e platô de trabalho central.
+	var terrain := StaticBody3D.new()
+	terrain.name = "ProceduralConstructionTerrain"
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var resolution := 49
+	var step_size := WORLD_SIZE / float(resolution - 1)
+	for z in range(resolution - 1):
+		for x in range(resolution - 1):
+			var x0 := -WORLD_SIZE * 0.5 + float(x) * step_size
+			var z0 := -WORLD_SIZE * 0.5 + float(z) * step_size
+			var p00 := Vector3(x0, _terrain_height(x0, z0), z0)
+			var p10 := Vector3(x0 + step_size, _terrain_height(x0 + step_size, z0), z0)
+			var p01 := Vector3(x0, _terrain_height(x0, z0 + step_size), z0 + step_size)
+			var p11 := Vector3(x0 + step_size, _terrain_height(x0 + step_size, z0 + step_size), z0 + step_size)
+			# Ordem dos vértices voltada para cima.
+			surface.add_vertex(p00)
+			surface.add_vertex(p01)
+			surface.add_vertex(p10)
+			surface.add_vertex(p10)
+			surface.add_vertex(p01)
+			surface.add_vertex(p11)
+	surface.generate_normals()
+	var terrain_mesh := surface.commit()
+	var mesh_instance := MeshInstance3D.new()
+	mesh_instance.name = "ReliefSurface"
+	mesh_instance.mesh = terrain_mesh
 	var material := StandardMaterial3D.new()
 	material.albedo_color = GROUND_COLOR
 	material.roughness = 1.0
-	mesh.material_override = material
-	ground.add_child(mesh)
-
+	material.vertex_color_use_as_albedo = false
+	mesh_instance.material_override = material
+	mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	terrain.add_child(mesh_instance)
 	var collision := CollisionShape3D.new()
-	var shape := BoxShape3D.new()
-	shape.size = Vector3(WORLD_SIZE, 1.0, WORLD_SIZE)
-	collision.shape = shape
-	collision.position.y = -0.5
-	ground.add_child(collision)
-	add_child(ground)
+	collision.name = "TerrainCollision"
+	collision.shape = terrain_mesh.create_trimesh_shape()
+	terrain.add_child(collision)
+	add_child(terrain)
+
+func _terrain_height(x: float, z: float) -> float:
+	var distance_from_worksite := Vector2(x, z).length()
+	var hill_blend := clamp((distance_from_worksite - 28.0) / 52.0, 0.0, 1.0)
+	hill_blend = smoothstep(0.0, 1.0, hill_blend)
+	var broad_hills := sin(x * 0.047) * 1.15 + cos(z * 0.052) * 0.9
+	var small_undulation := sin((x + z) * 0.12) * 0.22 + cos((x - z) * 0.09) * 0.18
+	return hill_blend * (broad_hills + small_undulation)
 
 func _create_vehicle() -> void:
 	vehicle = CharacterBody3D.new()
