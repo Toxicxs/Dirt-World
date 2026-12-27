@@ -692,6 +692,9 @@ func _create_title_screen() -> void:
 	var play := Button.new()
 	play.text = "JOGAR"
 	play.custom_minimum_size = Vector2(0, 62)
+	play.focus_mode = Control.FOCUS_NONE
+	play.mouse_filter = Control.MOUSE_FILTER_STOP
+	play.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
 	play.add_theme_font_size_override("font_size", 23)
 	var play_style := StyleBoxFlat.new()
 	play_style.bg_color = Color(0.83, 0.55, 0.07)
@@ -701,10 +704,11 @@ func _create_title_screen() -> void:
 	play_hover.bg_color = Color(1.0, 0.69, 0.12)
 	play_hover.set_corner_radius_all(10)
 	play.add_theme_stylebox_override("hover", play_hover)
-	play.pressed.connect(_start_game)
+	# Inicia no pressionamento, sem depender da soltura do toque no Android.
+	play.button_down.connect(_start_game)
 	content.add_child(play)
 	var footer := Label.new()
-	footer.text = "VERSÃO ANDROID 0.5.1  •  ACESSO ANTECIPADO"
+	footer.text = "VERSÃO ANDROID 0.5.3  •  ACESSO ANTECIPADO"
 	footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	footer.add_theme_font_size_override("font_size", 11)
 	footer.add_theme_color_override("font_color", Color(0.58, 0.65, 0.59))
@@ -712,9 +716,13 @@ func _create_title_screen() -> void:
 	add_child(title_overlay)
 
 func _start_game() -> void:
+	if game_started:
+		return
 	game_started = true
-	if title_overlay != null:
+	if title_overlay != null and is_instance_valid(title_overlay):
+		title_overlay.hide()
 		title_overlay.queue_free()
+	print("Dirt World: jogo iniciado pelo botão JOGAR.")
 
 func _create_hud() -> void:
 	var layer := CanvasLayer.new()
