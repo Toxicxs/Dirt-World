@@ -75,8 +75,10 @@ func _run_physics_smoke_test() -> void:
 		push_error("SMOKE_TEST_FAIL: dump bed hydraulic lift did not respond")
 		quit(1)
 		return
-	var truck_start := truck.global_position
-	var wheel_start := (scene.get("truck_wheel_parts") as Array)[0].rotation.x
+	var truck_start: Vector3 = truck.global_position
+	var truck_wheels: Array = scene.get("truck_wheel_parts")
+	var first_truck_wheel: MeshInstance3D = truck_wheels[0] as MeshInstance3D
+	var wheel_start: float = first_truck_wheel.rotation.x
 	Input.action_press("move_forward")
 	for frame in range(24):
 		await physics_frame
@@ -85,7 +87,7 @@ func _run_physics_smoke_test() -> void:
 		push_error("SMOKE_TEST_FAIL: dump truck did not drive")
 		quit(1)
 		return
-	if absf((scene.get("truck_wheel_parts") as Array)[0].rotation.x - wheel_start) < 0.05:
+	if absf(first_truck_wheel.rotation.x - wheel_start) < 0.05:
 		push_error("SMOKE_TEST_FAIL: dump truck wheels did not rotate")
 		quit(1)
 		return
