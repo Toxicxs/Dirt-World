@@ -11,6 +11,7 @@ func _run_physics_smoke_test() -> void:
 		return
 	var scene := packed.instantiate()
 	root.add_child(scene)
+	scene.set("game_started", true)
 	for frame in range(180):
 		await physics_frame
 	var machine := scene.get_node_or_null("DetailedExcavator") as CharacterBody3D

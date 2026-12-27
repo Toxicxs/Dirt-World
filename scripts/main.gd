@@ -43,6 +43,11 @@ var recovery_floor: StaticBody3D
 var mission_label: Label
 var mission_index := 0
 var mission_money := 0
+var game_started := false
+var title_overlay: Control
+var operator_root: Node3D
+var operator_head: MeshInstance3D
+var operator_body: MeshInstance3D
 const MISSION_TARGETS := [6.0, 18.0, 36.0]
 const MISSION_NAMES := ["Limpeza do terreno", "Abertura da vala", "Preparação da fundação"]
 const MISSION_REWARDS := [500, 1200, 2500]
@@ -56,6 +61,7 @@ func _ready() -> void:
 	_create_vehicle()
 	_create_camera()
 	_create_hud()
+	_create_title_screen()
 
 func _configure_mobile_actions() -> void:
 	# Os botões na tela enviam ações virtuais; registrá-las evita ações inexistentes no Android.
@@ -92,7 +98,8 @@ func _create_ground() -> void:
 	terrain_surface = MeshInstance3D.new()
 	terrain_surface.name = "DiggableReliefSurface"
 	var material := StandardMaterial3D.new()
-	material.albedo_color = GROUND_COLOR
+	material.albedo_color = Color.WHITE
+	material.vertex_color_use_as_albedo = true
 	material.roughness = 1.0
 	terrain_surface.material_override = material
 	terrain_body.add_child(terrain_surface)
@@ -118,18 +125,25 @@ func _rebuild_terrain_mesh() -> void:
 			var p10 := _terrain_vertex(x + 1, z)
 			var p01 := _terrain_vertex(x, z + 1)
 			var p11 := _terrain_vertex(x + 1, z + 1)
-			surface.add_vertex(p00)
-			surface.add_vertex(p01)
-			surface.add_vertex(p10)
-			surface.add_vertex(p10)
-			surface.add_vertex(p01)
-			surface.add_vertex(p11)
+			_add_colored_terrain_vertex(surface, p00)
+			_add_colored_terrain_vertex(surface, p01)
+			_add_colored_terrain_vertex(surface, p10)
+			_add_colored_terrain_vertex(surface, p10)
+			_add_colored_terrain_vertex(surface, p01)
+			_add_colored_terrain_vertex(surface, p11)
 	surface.generate_normals()
 	var generated_mesh := surface.commit()
 	terrain_surface.mesh = generated_mesh
 	var collision_mesh := generated_mesh.create_trimesh_shape() as ConcavePolygonShape3D
 	collision_mesh.backface_collision = true
 	terrain_collision.shape = collision_mesh
+
+func _add_colored_terrain_vertex(surface: SurfaceTool, point: Vector3) -> void:
+	var variation := sin(point.x * 0.19) * cos(point.z * 0.16) * 0.035
+	var height_tint := clampf((point.y + 1.5) * 0.025, -0.04, 0.06)
+	var color := Color(0.34 + variation + height_tint, 0.37 + variation * 0.7 + height_tint, 0.25 + variation * 0.35, 1.0)
+	surface.set_color(color)
+	surface.add_vertex(point)
 
 func _create_recovery_floor() -> void:
 	# Piso de segurança abaixo do mapa para impedir quedas infinitas.
@@ -358,6 +372,7 @@ func _create_vehicle() -> void:
 	var step := _make_box("AccessStep", Vector3(0.65, 0.12, 0.3), Color(0.18, 0.19, 0.18))
 	step.position = Vector3(0.95, 0.2, -0.45)
 	cabin.add_child(step)
+	_create_operator_character()
 
 	# Lança articulada, braço, cilindros hidráulicos e caçamba com dentes.
 	var boom_base := _make_box("BoomBase", Vector3(0.9, 0.65, 0.75), MACHINE_YELLOW)
@@ -432,6 +447,40 @@ func _create_vehicle() -> void:
 	vehicle.add_child(collision)
 	add_child(vehicle)
 
+func _create_operator_character() -> void:
+	operator_root = Node3D.new()
+	operator_root.name = "CabinOperator"
+	operator_root.position = Vector3(0.0, 0.82, -0.05)
+	cabin.add_child(operator_root)
+	operator_body = _make_box("OperatorHiVisJacket", Vector3(0.48, 0.68, 0.34), Color(0.92, 0.39, 0.06))
+	operator_body.position = Vector3(0.0, 0.0, 0.0)
+	operator_root.add_child(operator_body)
+	var neck := _make_cylinder("OperatorNeck", 0.09, 0.12, Color(0.63, 0.43, 0.31))
+	neck.position.y = 0.39
+	operator_root.add_child(neck)
+	operator_head = MeshInstance3D.new()
+	operator_head.name = "OperatorHead"
+	var head_mesh := SphereMesh.new()
+	head_mesh.radius = 0.19
+	head_mesh.height = 0.38
+	operator_head.mesh = head_mesh
+	var skin := StandardMaterial3D.new()
+	skin.albedo_color = Color(0.68, 0.49, 0.36)
+	operator_head.material_override = skin
+	operator_head.position = Vector3(0.0, 0.62, -0.015)
+	operator_root.add_child(operator_head)
+	var helmet := _make_box("OperatorSafetyHelmet", Vector3(0.44, 0.12, 0.4), Color(1.0, 0.72, 0.05))
+	helmet.position = Vector3(0.0, 0.81, -0.015)
+	operator_root.add_child(helmet)
+	for side in [-1.0, 1.0]:
+		var arm := _make_box("OperatorArm", Vector3(0.15, 0.48, 0.16), Color(0.88, 0.36, 0.05))
+		arm.position = Vector3(side * 0.31, -0.02, -0.12)
+		arm.rotation.z = side * -0.28
+		operator_root.add_child(arm)
+		var glove := _make_box("OperatorGlove", Vector3(0.16, 0.13, 0.16), Color(0.12, 0.13, 0.12))
+		glove.position = Vector3(side * 0.37, -0.24, -0.28)
+		operator_root.add_child(glove)
+
 func _make_cylinder(part_name: String, radius: float, height: float, color: Color) -> MeshInstance3D:
 	var part := MeshInstance3D.new()
 	part.name = part_name
@@ -474,6 +523,79 @@ func _create_camera() -> void:
 	follow_camera.fov = 68.0
 	camera_pivot.add_child(follow_camera)
 
+func _create_title_screen() -> void:
+	title_overlay = Control.new()
+	title_overlay.name = "MainMenuOverlay"
+	title_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	title_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	var backdrop := ColorRect.new()
+	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	backdrop.color = Color(0.025, 0.04, 0.035, 0.94)
+	title_overlay.add_child(backdrop)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	title_overlay.add_child(center)
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(430, 390)
+	var card_style := StyleBoxFlat.new()
+	card_style.bg_color = Color(0.075, 0.105, 0.09, 0.98)
+	card_style.border_color = Color(0.88, 0.61, 0.12, 1.0)
+	card_style.set_border_width_all(2)
+	card_style.set_corner_radius_all(18)
+	card_style.content_margin_left = 28.0
+	card_style.content_margin_right = 28.0
+	card_style.content_margin_top = 26.0
+	card_style.content_margin_bottom = 26.0
+	card.add_theme_stylebox_override("panel", card_style)
+	center.add_child(card)
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 16)
+	card.add_child(content)
+	var title := Label.new()
+	title.text = "DIRT WORLD"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 38)
+	title.add_theme_color_override("font_color", Color(1.0, 0.72, 0.12))
+	content.add_child(title)
+	var subtitle := Label.new()
+	subtitle.text = "SIMULADOR DE CONSTRUÇÃO 3D"
+	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	subtitle.add_theme_font_size_override("font_size", 15)
+	subtitle.add_theme_color_override("font_color", Color(0.78, 0.84, 0.78))
+	content.add_child(subtitle)
+	var description := Label.new()
+	description.text = "OPERE MÁQUINAS PESADAS\nESCAVE, TRANSPORTE E CUMPRA CONTRATOS\nEXPLORE O CANTEIRO DE OBRAS"
+	description.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	description.add_theme_font_size_override("font_size", 15)
+	description.add_theme_color_override("font_color", Color(0.88, 0.9, 0.84))
+	content.add_child(description)
+	var play := Button.new()
+	play.text = "JOGAR"
+	play.custom_minimum_size = Vector2(0, 62)
+	play.add_theme_font_size_override("font_size", 23)
+	var play_style := StyleBoxFlat.new()
+	play_style.bg_color = Color(0.83, 0.55, 0.07)
+	play_style.set_corner_radius_all(10)
+	play.add_theme_stylebox_override("normal", play_style)
+	var play_hover := StyleBoxFlat.new()
+	play_hover.bg_color = Color(1.0, 0.69, 0.12)
+	play_hover.set_corner_radius_all(10)
+	play.add_theme_stylebox_override("hover", play_hover)
+	play.pressed.connect(_start_game)
+	content.add_child(play)
+	var footer := Label.new()
+	footer.text = "VERSÃO ANDROID 0.4.4  •  ACESSO ANTECIPADO"
+	footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	footer.add_theme_font_size_override("font_size", 11)
+	footer.add_theme_color_override("font_color", Color(0.58, 0.65, 0.59))
+	content.add_child(footer)
+	add_child(title_overlay)
+
+func _start_game() -> void:
+	game_started = true
+	if title_overlay != null:
+		title_overlay.queue_free()
+
 func _create_hud() -> void:
 	var layer := CanvasLayer.new()
 	layer.name = "MobileControls"
@@ -485,7 +607,7 @@ func _create_hud() -> void:
 	panel.position = Vector2(16, 16)
 	panel.custom_minimum_size = Vector2(310, 122)
 	var label := Label.new()
-	label.text = "DIRT WORLD  |  ANDROID 0.4.3\nCONTROLES TOUCH\nDireção: lado esquerdo\nCabine, lança, braço e caçamba: lado direito\nCâmera: botões CAM"
+	label.text = "DIRT WORLD  |  ANDROID 0.4.4\nCONTROLES TOUCH\nDireção: lado esquerdo\nCabine, lança, braço e caçamba: lado direito\nCâmera: botões CAM"
 	label.add_theme_font_size_override("font_size", 14)
 	panel.add_child(label)
 	root.add_child(panel)
@@ -606,9 +728,13 @@ func _animate_machinery(delta: float, input_dir: Vector2) -> void:
 		cabin.rotation.z = sin(animation_clock * 18.0) * 0.006 * movement_factor
 	if warning_beacon != null:
 		warning_beacon.visible = fposmod(animation_clock, 0.8) < 0.4
+	if operator_root != null:
+		operator_root.position.y = 0.82 + sin(animation_clock * 2.2) * 0.012 * clampf(input_dir.length(), 0.0, 1.0)
+	if operator_head != null:
+		operator_head.rotation.y = sin(animation_clock * 0.7) * 0.035
 
 func _physics_process(delta: float) -> void:
-	if vehicle == null:
+	if not game_started or vehicle == null:
 		return
 	var input_dir := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var forward_input := -input_dir.y
