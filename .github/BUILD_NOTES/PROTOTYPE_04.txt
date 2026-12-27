@@ -1,0 +1,1 @@
+Dirt World prototype 0.4: mobile touch controls, camera orbit and zoom, construction site roads, safety barriers and earth mounds. This file records the feature update and triggers Android validation/build workflows.
