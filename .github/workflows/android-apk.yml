@@ -58,6 +58,17 @@ jobs:
           unzip -q templates.tpz -d templates-unpacked
           cp -R templates-unpacked/templates/. "$HOME/.local/share/godot/export_templates/4.3.stable/"
 
+      - name: Download free CC0 machinery models
+        run: |
+          mkdir -p assets/mint_machinery
+          cd assets/mint_machinery
+          for model in yellow-excavator bulldozer dump-truck wheel-loader backhoe-loader bucket-wheel-excavator concrete-mixer-truck crawler-crane; do
+            curl --fail --location --retry 3 --retry-delay 2 "https://mint.gg/free-3d-models/download/${model}.glb" -o "${model}.glb"
+            test -s "${model}.glb"
+          done
+          cd ../..
+          du -sh assets/mint_machinery
+          
       - name: Import project
         run: godot-bin/Godot_v4.3-stable_linux.x86_64 --headless --editor --path . --quit
 
