@@ -53,5 +53,28 @@ func _run_physics_smoke_test() -> void:
 		push_error("SMOKE_TEST_FAIL: excavator lost ground contact while driving")
 		quit(1)
 		return
-	print("SMOKE_TEST_PASS: terrain, forward drive and tracked steering verified at y=", machine.global_position.y)
+	var truck := scene.get_node_or_null("PlayableDumpTruck") as CharacterBody3D
+	if truck == null or truck.get_node_or_null("DumpBedPivot") == null:
+		push_error("SMOKE_TEST_FAIL: playable dump truck or articulated bed missing")
+		quit(1)
+		return
+	scene.call("_switch_active_vehicle")
+	if scene.get("vehicle") != truck:
+		push_error("SMOKE_TEST_FAIL: vehicle switching did not activate dump truck")
+		quit(1)
+		return
+	Input.action_press("truck_bed_up")
+	for frame in range(30):
+		await physics_frame
+	Input.action_release("truck_bed_up")
+	if float(scene.get("dump_bed_angle")) <= 0.05:
+		push_error("SMOKE_TEST_FAIL: dump bed hydraulic lift did not respond")
+		quit(1)
+		return
+	scene.call("_switch_active_vehicle")
+	if scene.get("vehicle") != machine:
+		push_error("SMOKE_TEST_FAIL: vehicle switching did not return to excavator")
+		quit(1)
+		return
+	print("SMOKE_TEST_PASS: terrain, excavator drive, vehicle switching and dump bed lift verified at y=", machine.global_position.y)
 	quit(0)

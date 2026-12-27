@@ -5,6 +5,10 @@ const GROUND_COLOR := Color(0.34, 0.39, 0.25)
 const MACHINE_YELLOW := Color(0.82, 0.57, 0.08)
 
 var vehicle: CharacterBody3D
+var excavator_vehicle: CharacterBody3D
+var dump_truck: CharacterBody3D
+var dump_bed_pivot: Node3D
+var dump_bed_angle := 0.0
 var cabin: Node3D
 var boom_pivot: Node3D
 var arm_pivot: Node3D
@@ -62,6 +66,7 @@ func _ready() -> void:
 	_create_landscape_details()
 	_create_asset_yard()
 	_create_vehicle()
+	_create_dump_truck()
 	_create_camera()
 	_create_hud()
 	_create_title_screen()
@@ -72,7 +77,7 @@ func _configure_mobile_actions() -> void:
 		"move_left", "move_right", "move_forward", "move_back",
 		"cabin_left", "cabin_right", "boom_up", "boom_down",
 		"arm_up", "arm_down", "bucket_curl", "bucket_dump",
-		"camera_left", "camera_right", "camera_zoom_in", "camera_zoom_out", "dig_ground", "unload_soil"
+		"camera_left", "camera_right", "camera_zoom_in", "camera_zoom_out", "dig_ground", "unload_soil", "switch_vehicle", "truck_bed_up", "truck_bed_down"
 	]
 	for action_name in mobile_actions:
 		if not InputMap.has_action(action_name):
@@ -448,7 +453,61 @@ func _create_vehicle() -> void:
 	collision.shape = shape
 	collision.position.y = -0.05
 	vehicle.add_child(collision)
+	excavator_vehicle = vehicle
 	add_child(vehicle)
+
+func _create_dump_truck() -> void:
+	dump_truck = CharacterBody3D.new()
+	dump_truck.name = "PlayableDumpTruck"
+	dump_truck.position = Vector3(18.0, _terrain_height(18.0, 14.0) + 1.05, 14.0)
+	dump_truck.rotation.y = PI
+	dump_truck.floor_snap_length = 0.65
+	var frame := _make_box("TruckChassis", Vector3(2.25, 0.42, 4.8), Color(0.12, 0.13, 0.13))
+	frame.position.y = -0.28
+	dump_truck.add_child(frame)
+	var cab := _make_box("TruckCab", Vector3(1.9, 1.75, 1.55), Color(0.86, 0.56, 0.06))
+	cab.position = Vector3(0, 0.78, -1.28)
+	dump_truck.add_child(cab)
+	var windshield := _make_box("TruckWindshield", Vector3(1.52, 0.82, 0.045), Color(0.12, 0.24, 0.28))
+	windshield.position = Vector3(0, 1.02, -2.07)
+	dump_truck.add_child(windshield)
+	for side in [-1.0, 1.0]:
+		for z in [-1.55, 1.45]:
+			var wheel := _make_cylinder("TruckWheel", 0.53, 0.32, Color(0.055, 0.06, 0.06))
+			wheel.position = Vector3(side * 1.12, -0.35, z)
+			wheel.rotation.z = PI / 2.0
+			dump_truck.add_child(wheel)
+			var hub := _make_cylinder("TruckWheelHub", 0.22, 0.34, Color(0.48, 0.49, 0.46))
+			hub.position = Vector3(side * 1.13, -0.35, z)
+			hub.rotation.z = PI / 2.0
+			dump_truck.add_child(hub)
+	dump_bed_pivot = Node3D.new()
+	dump_bed_pivot.name = "DumpBedPivot"
+	dump_bed_pivot.position = Vector3(0, 0.18, 0.72)
+	dump_truck.add_child(dump_bed_pivot)
+	var bed := _make_box("DumpBedFloor", Vector3(1.95, 0.18, 2.75), Color(0.24, 0.25, 0.23))
+	bed.position = Vector3(0, 0.5, 0.48)
+	dump_bed_pivot.add_child(bed)
+	for side in [-1.0, 1.0]:
+		var wall := _make_box("DumpBedSide", Vector3(0.14, 0.85, 2.75), Color(0.82, 0.52, 0.055))
+		wall.position = Vector3(side * 0.98, 0.9, 0.48)
+		dump_bed_pivot.add_child(wall)
+	var front_wall := _make_box("DumpBedFront", Vector3(1.95, 0.85, 0.14), Color(0.82, 0.52, 0.055))
+	front_wall.position = Vector3(0, 0.9, -0.86)
+	dump_bed_pivot.add_child(front_wall)
+	var rear_gate := _make_box("DumpBedTailgate", Vector3(1.95, 0.82, 0.14), Color(0.72, 0.45, 0.045))
+	rear_gate.position = Vector3(0, 0.88, 1.82)
+	dump_bed_pivot.add_child(rear_gate)
+	var cargo := _make_box("TruckCargoSoil", Vector3(1.65, 0.35, 2.35), Color(0.31, 0.2, 0.11))
+	cargo.position = Vector3(0, 0.72, 0.48)
+	dump_bed_pivot.add_child(cargo)
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(2.6, 1.8, 5.1)
+	collision.shape = shape
+	collision.position.y = 0.05
+	dump_truck.add_child(collision)
+	add_child(dump_truck)
 
 func _create_operator_character() -> void:
 	operator_root = Node3D.new()
@@ -587,7 +646,7 @@ func _create_title_screen() -> void:
 	play.pressed.connect(_start_game)
 	content.add_child(play)
 	var footer := Label.new()
-	footer.text = "VERSÃO ANDROID 0.4.4  •  ACESSO ANTECIPADO"
+	footer.text = "VERSÃO ANDROID 0.5.0  •  ACESSO ANTECIPADO"
 	footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	footer.add_theme_font_size_override("font_size", 11)
 	footer.add_theme_color_override("font_color", Color(0.58, 0.65, 0.59))
@@ -610,7 +669,7 @@ func _create_hud() -> void:
 	panel.position = Vector2(16, 16)
 	panel.custom_minimum_size = Vector2(310, 122)
 	var label := Label.new()
-	label.text = "DIRT WORLD  |  ANDROID 0.4.4\nCONTROLES TOUCH\nDireção: lado esquerdo\nCabine, lança, braço e caçamba: lado direito\nCâmera: botões CAM"
+	label.text = "DIRT WORLD  |  ANDROID 0.5.0\nCONTROLES TOUCH\nDireção: lado esquerdo\nCabine, lança, braço e caçamba: lado direito\nCâmera: botões CAM"
 	label.add_theme_font_size_override("font_size", 14)
 	panel.add_child(label)
 	root.add_child(panel)
@@ -626,6 +685,9 @@ func _create_hud() -> void:
 	root.add_child(mission_label)
 	_update_soil_hud()
 	var viewport_size := get_viewport().get_visible_rect().size
+	_add_mobile_button(root, "TROCAR", "switch_vehicle", Vector2(viewport_size.x * 0.5 - 48.0, 18.0), Vector2(96.0, 42.0))
+	_add_mobile_button(root, "BASCULAR +", "truck_bed_up", Vector2(viewport_size.x - 118.0, viewport_size.y - 252.0), Vector2(106.0, 42.0))
+	_add_mobile_button(root, "BASCULAR -", "truck_bed_down", Vector2(viewport_size.x - 118.0, viewport_size.y - 206.0), Vector2(106.0, 42.0))
 	_add_mobile_button(root, "▲", "move_forward", Vector2(92, viewport_size.y - 174), Vector2(58, 50))
 	_add_mobile_button(root, "▼", "move_back", Vector2(92, viewport_size.y - 62), Vector2(58, 50))
 	_add_mobile_button(root, "◀", "move_left", Vector2(28, viewport_size.y - 118), Vector2(58, 50))
@@ -811,6 +873,8 @@ func _animate_machinery(delta: float, input_dir: Vector2) -> void:
 func _physics_process(delta: float) -> void:
 	if not game_started or vehicle == null:
 		return
+	if Input.is_action_just_pressed("switch_vehicle"):
+		_switch_active_vehicle()
 	var input_dir := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var forward_input := -input_dir.y
 	# Esteiras independentes: a máquina avança no próprio eixo e gira por diferencial.
@@ -826,22 +890,30 @@ func _physics_process(delta: float) -> void:
 		vehicle.velocity.y = 0.0
 	vehicle.move_and_slide()
 	_recover_vehicle_if_fallen()
-	_animate_machinery(delta, input_dir)
-	_dig_terrain(delta)
-	if Input.is_action_just_pressed("unload_soil"):
-		_try_unload_soil()
+	if vehicle == excavator_vehicle:
+		_animate_machinery(delta, input_dir)
+		_dig_terrain(delta)
+		if Input.is_action_just_pressed("unload_soil"):
+			_try_unload_soil()
+	else:
+		if Input.is_action_pressed("truck_bed_up"):
+			dump_bed_angle = minf(dump_bed_angle + delta * 0.55, 0.72)
+		if Input.is_action_pressed("truck_bed_down"):
+			dump_bed_angle = maxf(dump_bed_angle - delta * 0.55, 0.0)
+		if dump_bed_pivot != null:
+			dump_bed_pivot.rotation.x = dump_bed_angle
 
-	if Input.is_action_pressed("cabin_left"):
+	if vehicle == excavator_vehicle and Input.is_action_pressed("cabin_left"):
 		cabin.rotate_y(cabin_speed * delta)
-	if Input.is_action_pressed("cabin_right"):
+	if vehicle == excavator_vehicle and Input.is_action_pressed("cabin_right"):
 		cabin.rotate_y(-cabin_speed * delta)
-	if Input.is_action_pressed("boom_up"):
+	if vehicle == excavator_vehicle and Input.is_action_pressed("boom_up"):
 		boom_pivot.rotate_x(hydraulic_speed * delta)
-	if Input.is_action_pressed("boom_down"):
+	if vehicle == excavator_vehicle and Input.is_action_pressed("boom_down"):
 		boom_pivot.rotate_x(-hydraulic_speed * delta)
-	if Input.is_action_pressed("arm_up"):
+	if vehicle == excavator_vehicle and Input.is_action_pressed("arm_up"):
 		arm_pivot.rotate_x(hydraulic_speed * delta)
-	if Input.is_action_pressed("arm_down"):
+	if vehicle == excavator_vehicle and Input.is_action_pressed("arm_down"):
 		arm_pivot.rotate_x(-hydraulic_speed * delta)
 	# Extensão visual dos cromados acompanha os movimentos dos braços hidráulicos.
 	if boom_rod != null:
@@ -852,9 +924,9 @@ func _physics_process(delta: float) -> void:
 		var arm_extension := clampf(0.9 + sin(arm_pivot.rotation.x) * 0.24, 0.65, 1.15)
 		arm_rod.scale.y = arm_extension
 		arm_rod.position.y = 0.13 - (arm_extension - 0.9) * 0.18
-	if Input.is_action_pressed("bucket_curl"):
+	if vehicle == excavator_vehicle and Input.is_action_pressed("bucket_curl"):
 		bucket_pivot.rotate_x(hydraulic_speed * delta)
-	if Input.is_action_pressed("bucket_dump"):
+	if vehicle == excavator_vehicle and Input.is_action_pressed("bucket_dump"):
 		bucket_pivot.rotate_x(-hydraulic_speed * delta)
 	if Input.is_action_pressed("camera_left"):
 		camera_pivot.rotate_y(camera_orbit_speed * delta)
@@ -865,6 +937,21 @@ func _physics_process(delta: float) -> void:
 	if Input.is_action_pressed("camera_zoom_out"):
 		follow_camera.position.z = min(camera_max_distance, follow_camera.position.z + camera_zoom_speed * delta)
 
+
+func _switch_active_vehicle() -> void:
+	if vehicle == excavator_vehicle:
+		vehicle = dump_truck
+		mission_label.text = "VEÍCULO: CAMINHÃO BASCULANTE\nUse BASCULAR + / - para levantar a caçamba"
+	else:
+		vehicle = excavator_vehicle
+		mission_label.text = "VEÍCULO: ESCAVADEIRA\nUse lança, braço, caçamba e CAVAR"
+	if camera_pivot != null:
+		var old_parent := camera_pivot.get_parent()
+		if old_parent != null:
+			old_parent.remove_child(camera_pivot)
+		vehicle.add_child(camera_pivot)
+		camera_pivot.position = Vector3(0, 2.7, 0.4)
+		camera_pivot.rotation = Vector3.ZERO
 
 func _create_asset_yard() -> void:
 	# Modelos GLB CC0 baixados no workflow antes da importação do Godot.
