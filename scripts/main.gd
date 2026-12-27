@@ -966,9 +966,11 @@ func _physics_process(delta: float) -> void:
 		if Input.is_action_just_pressed("unload_soil"):
 			_try_unload_soil()
 	else:
+		dust_cooldown = maxf(0.0, dust_cooldown - delta)
 		var truck_motion := Vector2(vehicle.velocity.x, vehicle.velocity.z).length()
-		if truck_motion > 0.4:
+		if truck_motion > 0.4 and dust_cooldown <= 0.0:
 			_spawn_dust_puff()
+			dust_cooldown = 0.32
 		if Input.is_action_just_pressed("unload_soil"):
 			_try_unload_soil()
 		if Input.is_action_pressed("truck_bed_up"):
