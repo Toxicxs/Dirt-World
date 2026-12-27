@@ -28,6 +28,9 @@ var bucket_load := 0.0
 var delivered_soil := 0.0
 var bucket_capacity := 6.0
 var soil_label: Label
+var bucket_soil_visual: MeshInstance3D
+var delivered_pile: MeshInstance3D
+var unload_in_progress := false
 var camera_min_distance := 6.0
 var camera_max_distance := 18.0
 
@@ -153,6 +156,7 @@ func _dig_terrain(delta: float) -> void:
 		var accepted_volume := minf(collected_volume, bucket_capacity - bucket_load)
 		bucket_load += accepted_volume
 		excavated_soil += accepted_volume
+		_refresh_soil_visuals()
 		_update_soil_hud()
 		_rebuild_terrain_mesh()
 		terrain_rebuild_timer = 0.22
@@ -165,9 +169,30 @@ func _try_unload_soil() -> void:
 	var distance_to_truck := Vector2(vehicle.global_position.x - delivery_point.x, vehicle.global_position.z - delivery_point.z).length()
 	if distance_to_truck > 9.0:
 		return
+	if unload_in_progress:
+		return
+	unload_in_progress = true
+	var unload_tween := create_tween()
+	unload_tween.tween_property(bucket_pivot, "rotation:x", bucket_pivot.rotation.x - 0.78, 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	unload_tween.tween_callback(_finish_unload_soil)
+	unload_tween.tween_property(bucket_pivot, "rotation:x", bucket_pivot.rotation.x, 0.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+func _finish_unload_soil() -> void:
 	delivered_soil += bucket_load
 	bucket_load = 0.0
+	unload_in_progress = false
+	_refresh_soil_visuals()
 	_update_soil_hud()
+
+func _refresh_soil_visuals() -> void:
+	if bucket_soil_visual != null:
+		var fill := clampf(bucket_load / bucket_capacity, 0.0, 1.0)
+		bucket_soil_visual.visible = fill > 0.01
+		bucket_soil_visual.scale = Vector3(0.72, maxf(0.05, fill), 0.58)
+		bucket_soil_visual.position.y = -0.19 + fill * 0.13
+	if delivered_pile != null:
+		var pile_fill := clampf(delivered_soil / 30.0, 0.0, 1.0)
+		delivered_pile.scale = Vector3(0.4 + pile_fill * 1.4, 0.08 + pile_fill * 0.75, 0.4 + pile_fill * 1.2)
 
 func _update_soil_hud() -> void:
 	if soil_label != null:
@@ -308,6 +333,10 @@ func _create_vehicle() -> void:
 		var tooth := _make_box("BucketTooth", Vector3(0.12, 0.16, 0.24), Color(0.62, 0.63, 0.6))
 		tooth.position = Vector3(-0.36 + i * 0.18, -0.43, -0.62)
 		bucket_pivot.add_child(tooth)
+	bucket_soil_visual = _make_box("VisibleSoilInsideBucket", Vector3(0.72, 0.3, 0.58), Color(0.30, 0.19, 0.10))
+	bucket_soil_visual.position = Vector3(0, -0.19, -0.29)
+	bucket_soil_visual.visible = false
+	bucket_pivot.add_child(bucket_soil_visual)
 
 	for side in [-1.0, 1.0]:
 		var lamp := _make_box("WorkLight", Vector3(0.26, 0.15, 0.12), Color(0.95, 0.96, 0.8))
@@ -527,3 +556,8 @@ func _create_asset_yard() -> void:
 		model.scale = Vector3.ONE * float(item["scale"])
 		model.rotation.y = float(item["rotation"])
 		yard.add_child(model)
+	# Pilha visível que cresce conforme a terra é entregue no ponto do caminhão.
+	delivered_pile = _make_box("DeliveredSoilPile", Vector3(1.0, 0.2, 1.0), Color(0.30, 0.19, 0.10))
+	delivered_pile.position = Vector3(3.0, 0.12, -10.0)
+	delivered_pile.scale = Vector3(0.4, 0.08, 0.4)
+	yard.add_child(delivered_pile)
