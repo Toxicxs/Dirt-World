@@ -20,6 +20,7 @@ var camera_min_distance := 6.0
 var camera_max_distance := 18.0
 
 func _ready() -> void:
+	_configure_mobile_actions()
 	_create_environment()
 	_create_ground()
 	_create_site_props()
@@ -27,6 +28,18 @@ func _ready() -> void:
 	_create_vehicle()
 	_create_camera()
 	_create_hud()
+
+func _configure_mobile_actions() -> void:
+	# Os botões na tela enviam ações virtuais; registrá-las evita ações inexistentes no Android.
+	var mobile_actions := [
+		"move_left", "move_right", "move_forward", "move_back",
+		"cabin_left", "cabin_right", "boom_up", "boom_down",
+		"arm_up", "arm_down", "bucket_curl", "bucket_dump",
+		"camera_left", "camera_right", "camera_zoom_in", "camera_zoom_out"
+	]
+	for action_name in mobile_actions:
+		if not InputMap.has_action(action_name):
+			InputMap.add_action(action_name)
 
 func _create_environment() -> void:
 	var sun := DirectionalLight3D.new()
@@ -262,7 +275,7 @@ func _create_hud() -> void:
 	panel.position = Vector2(16, 16)
 	panel.custom_minimum_size = Vector2(310, 122)
 	var label := Label.new()
-	label.text = "DIRT WORLD  |  PROTÓTIPO 0.4\\nWASD / setas: dirigir\\nQ/E: cabine  •  R/F: lança\\nT/G: braço  •  Y/H: caçamba\\nZ/X ou botões: girar câmera"
+	label.text = "DIRT WORLD  |  ANDROID 0.4.1\nCONTROLES TOUCH\nDireção: lado esquerdo\nCabine, lança, braço e caçamba: lado direito\nCâmera: botões CAM"
 	label.add_theme_font_size_override("font_size", 14)
 	panel.add_child(label)
 	root.add_child(panel)
