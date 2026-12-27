@@ -30,5 +30,27 @@ func _run_physics_smoke_test() -> void:
 		push_error("SMOKE_TEST_FAIL: fall recovery was triggered")
 		quit(1)
 		return
-	print("SMOKE_TEST_PASS: excavator remains on terrain at y=", machine.global_position.y)
+	var start_position := machine.global_position
+	Input.action_press("move_forward")
+	for frame in range(30):
+		await physics_frame
+	Input.action_release("move_forward")
+	if machine.global_position.distance_to(start_position) < 0.2:
+		push_error("SMOKE_TEST_FAIL: forward drive input did not move the excavator")
+		quit(1)
+		return
+	var start_rotation := machine.rotation.y
+	Input.action_press("move_right")
+	for frame in range(30):
+		await physics_frame
+	Input.action_release("move_right")
+	if absf(machine.rotation.y - start_rotation) < 0.01:
+		push_error("SMOKE_TEST_FAIL: steering input did not rotate the excavator")
+		quit(1)
+		return
+	if not machine.is_on_floor() or int(scene.get("fall_recovery_count")) > 0:
+		push_error("SMOKE_TEST_FAIL: excavator lost ground contact while driving")
+		quit(1)
+		return
+	print("SMOKE_TEST_PASS: terrain, forward drive and tracked steering verified at y=", machine.global_position.y)
 	quit(0)

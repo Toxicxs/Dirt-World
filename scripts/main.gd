@@ -40,6 +40,12 @@ var camera_min_distance := 6.0
 var camera_max_distance := 18.0
 var fall_recovery_count := 0
 var recovery_floor: StaticBody3D
+var mission_label: Label
+var mission_index := 0
+var mission_money := 0
+const MISSION_TARGETS := [6.0, 18.0, 36.0]
+const MISSION_NAMES := ["Limpeza do terreno", "Abertura da vala", "Preparação da fundação"]
+const MISSION_REWARDS := [500, 1200, 2500]
 
 func _ready() -> void:
 	_configure_mobile_actions()
@@ -213,7 +219,13 @@ func _finish_unload_soil() -> void:
 	bucket_load = 0.0
 	unload_in_progress = false
 	_refresh_soil_visuals()
+	_update_mission_progress()
 	_update_soil_hud()
+
+func _update_mission_progress() -> void:
+	while mission_index < MISSION_TARGETS.size() and delivered_soil >= float(MISSION_TARGETS[mission_index]):
+		mission_money += int(MISSION_REWARDS[mission_index])
+		mission_index += 1
 
 func _animate_soil_fall() -> void:
 	# Pequenos torrões acompanham visualmente a descarga da caçamba até a pilha.
@@ -251,6 +263,14 @@ func _refresh_soil_visuals() -> void:
 func _update_soil_hud() -> void:
 	if soil_label != null:
 		soil_label.text = "CAÇAMBA: %.1f / %.1f m³   |   ENTREGUE: %.1f m³\nTOTAL ESCAVADO: %.1f m³" % [bucket_load, bucket_capacity, delivered_soil, excavated_soil]
+	if mission_label != null:
+		if mission_index < MISSION_TARGETS.size():
+			var target := float(MISSION_TARGETS[mission_index])
+			var previous_target := 0.0 if mission_index == 0 else float(MISSION_TARGETS[mission_index - 1])
+			var contract_progress := clampf(delivered_soil - previous_target, 0.0, target - previous_target)
+			mission_label.text = "CONTRATO %d/3: %s  |  %.1f / %.1f m³\nPRÊMIO: $%d  |  SALDO: $%d" % [mission_index + 1, MISSION_NAMES[mission_index], contract_progress, target - previous_target, MISSION_REWARDS[mission_index], mission_money]
+		else:
+			mission_label.text = "TODOS OS CONTRATOS CONCLUÍDOS!  |  SALDO: $%d" % mission_money
 
 
 func _terrain_height(x: float, z: float) -> float:
@@ -465,7 +485,7 @@ func _create_hud() -> void:
 	panel.position = Vector2(16, 16)
 	panel.custom_minimum_size = Vector2(310, 122)
 	var label := Label.new()
-	label.text = "DIRT WORLD  |  ANDROID 0.4.1\nCONTROLES TOUCH\nDireção: lado esquerdo\nCabine, lança, braço e caçamba: lado direito\nCâmera: botões CAM"
+	label.text = "DIRT WORLD  |  ANDROID 0.4.3\nCONTROLES TOUCH\nDireção: lado esquerdo\nCabine, lança, braço e caçamba: lado direito\nCâmera: botões CAM"
 	label.add_theme_font_size_override("font_size", 14)
 	panel.add_child(label)
 	root.add_child(panel)
@@ -474,6 +494,12 @@ func _create_hud() -> void:
 	soil_label.position = Vector2(18, 150)
 	soil_label.add_theme_font_size_override("font_size", 16)
 	root.add_child(soil_label)
+	mission_label = Label.new()
+	mission_label.position = Vector2(18, 198)
+	mission_label.add_theme_font_size_override("font_size", 14)
+	mission_label.add_theme_color_override("font_color", Color(1.0, 0.86, 0.48))
+	root.add_child(mission_label)
+	_update_soil_hud()
 	var viewport_size := get_viewport().get_visible_rect().size
 	_add_mobile_button(root, "▲", "move_forward", Vector2(92, viewport_size.y - 174), Vector2(58, 50))
 	_add_mobile_button(root, "▼", "move_back", Vector2(92, viewport_size.y - 62), Vector2(58, 50))
@@ -585,11 +611,14 @@ func _physics_process(delta: float) -> void:
 	if vehicle == null:
 		return
 	var input_dir := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
-	var direction := Vector3(input_dir.x, 0.0, input_dir.y)
-	if direction.length() > 1.0:
-		direction = direction.normalized()
-	vehicle.velocity.x = direction.x * move_speed
-	vehicle.velocity.z = direction.z * move_speed
+	var forward_input := -input_dir.y
+	# Esteiras independentes: a máquina avança no próprio eixo e gira por diferencial.
+	if absf(input_dir.x) > 0.05:
+		var steering_factor := signf(forward_input) if absf(forward_input) > 0.05 else 1.0
+		vehicle.rotate_y(-input_dir.x * 1.15 * delta * steering_factor)
+	var forward_direction := -vehicle.global_transform.basis.z
+	vehicle.velocity.x = forward_direction.x * forward_input * move_speed
+	vehicle.velocity.z = forward_direction.z * forward_input * move_speed
 	if not vehicle.is_on_floor():
 		vehicle.velocity.y -= 24.0 * delta
 	else:
