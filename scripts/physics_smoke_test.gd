@@ -76,5 +76,23 @@ func _run_physics_smoke_test() -> void:
 		push_error("SMOKE_TEST_FAIL: vehicle switching did not return to excavator")
 		quit(1)
 		return
-	print("SMOKE_TEST_PASS: terrain, excavator drive, vehicle switching and dump bed lift verified at y=", machine.global_position.y)
+	truck.global_position = machine.global_position + Vector3(4.0, 0.0, 0.0)
+	scene.set("bucket_load", 2.0)
+	scene.set("truck_load", 0.0)
+	scene.call("_try_unload_soil")
+	await create_timer(1.1).timeout
+	if float(scene.get("truck_load")) < 1.9 or float(scene.get("bucket_load")) > 0.01:
+		push_error("SMOKE_TEST_FAIL: excavator did not transfer soil into truck")
+		quit(1)
+		return
+	scene.call("_switch_active_vehicle")
+	truck.global_position = Vector3(3.0, truck.global_position.y, -13.0)
+	scene.set("dump_bed_angle", 0.7)
+	scene.call("_try_unload_soil")
+	await create_timer(1.1).timeout
+	if float(scene.get("truck_load")) > 0.01 or float(scene.get("delivered_soil")) < 1.9:
+		push_error("SMOKE_TEST_FAIL: truck did not deliver transported soil")
+		quit(1)
+		return
+	print("SMOKE_TEST_PASS: terrain, excavator, vehicle switching, truck loading and soil delivery verified at y=", machine.global_position.y)
 	quit(0)

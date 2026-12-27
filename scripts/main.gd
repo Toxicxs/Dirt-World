@@ -9,6 +9,9 @@ var excavator_vehicle: CharacterBody3D
 var dump_truck: CharacterBody3D
 var dump_bed_pivot: Node3D
 var dump_bed_angle := 0.0
+var truck_load := 0.0
+var truck_capacity := 18.0
+var truck_cargo_visual: MeshInstance3D
 var cabin: Node3D
 var boom_pivot: Node3D
 var arm_pivot: Node3D
@@ -219,30 +222,76 @@ func _dig_terrain(delta: float) -> void:
 		terrain_rebuild_timer = 0.22
 
 func _try_unload_soil() -> void:
-	if bucket_load <= 0.0:
-		return
-	# Ponto de entrega ao lado do caminhão basculante estacionado no pátio.
-	var delivery_point := Vector3(3.0, 0.0, -13.0)
-	var distance_to_truck := Vector2(vehicle.global_position.x - delivery_point.x, vehicle.global_position.z - delivery_point.z).length()
-	if distance_to_truck > 9.0:
-		return
 	if unload_in_progress:
 		return
-	unload_in_progress = true
-	var unload_tween := create_tween()
-	unload_tween.tween_property(bucket_pivot, "rotation:x", bucket_pivot.rotation.x - 0.78, 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	unload_tween.tween_callback(_finish_unload_soil)
-	unload_tween.tween_property(bucket_pivot, "rotation:x", bucket_pivot.rotation.x, 0.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	if vehicle == excavator_vehicle:
+		if bucket_load <= 0.0:
+			return
+		var distance_to_truck := Vector2(vehicle.global_position.x - dump_truck.global_position.x, vehicle.global_position.z - dump_truck.global_position.z).length()
+		if distance_to_truck > 7.0 or truck_load >= truck_capacity:
+			return
+		unload_in_progress = true
+		var transfer_tween := create_tween()
+		transfer_tween.tween_property(bucket_pivot, "rotation:x", bucket_pivot.rotation.x - 0.78, 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		transfer_tween.tween_callback(_finish_load_truck)
+		transfer_tween.tween_property(bucket_pivot, "rotation:x", bucket_pivot.rotation.x, 0.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	else:
+		var delivery_point := Vector3(3.0, 0.0, -13.0)
+		var distance_to_delivery := Vector2(vehicle.global_position.x - delivery_point.x, vehicle.global_position.z - delivery_point.z).length()
+		if truck_load <= 0.0 or distance_to_delivery > 9.0 or dump_bed_angle < 0.45:
+			return
+		unload_in_progress = true
+		var delivery_tween := create_tween()
+		delivery_tween.tween_property(dump_bed_pivot, "rotation:x", maxf(dump_bed_angle, 0.72), 0.35)
+		delivery_tween.tween_callback(_finish_truck_delivery)
+		delivery_tween.tween_property(dump_bed_pivot, "rotation:x", 0.0, 0.5)
+		delivery_tween.tween_callback(func():
+			dump_bed_angle = 0.0
+			unload_in_progress = false
+		)
 
-func _finish_unload_soil() -> void:
-	var delivered_now := bucket_load
-	_animate_soil_fall()
-	delivered_soil += delivered_now
-	bucket_load = 0.0
+func _finish_load_truck() -> void:
+	var transferred := minf(bucket_load, truck_capacity - truck_load)
+	bucket_load -= transferred
+	truck_load += transferred
+	truck_cargo_visual.visible = truck_load > 0.01
+	truck_cargo_visual.scale = Vector3(1.0, 0.15 + 0.85 * truck_load / truck_capacity, 1.0)
+	truck_cargo_visual.position.y = 0.55 + 0.25 * truck_load / truck_capacity
 	unload_in_progress = false
 	_refresh_soil_visuals()
+	_update_soil_hud()
+
+func _finish_truck_delivery() -> void:
+	var delivered_now := truck_load
+	_animate_truck_soil_fall()
+	delivered_soil += delivered_now
+	truck_load = 0.0
+	truck_cargo_visual.visible = false
+	truck_cargo_visual.scale = Vector3.ONE
+	truck_cargo_visual.position.y = 0.72
 	_update_mission_progress()
 	_update_soil_hud()
+
+func _animate_truck_soil_fall() -> void:
+	var start_position := dump_bed_pivot.to_global(Vector3(0.0, 0.9, 1.55))
+	for i in range(14):
+		var clump := MeshInstance3D.new()
+		clump.name = "TruckSoilClump"
+		var soil_mesh := SphereMesh.new()
+		soil_mesh.radius = 0.12 + float(i % 3) * 0.025
+		soil_mesh.height = soil_mesh.radius * 1.6
+		clump.mesh = soil_mesh
+		var material := StandardMaterial3D.new()
+		material.albedo_color = Color(0.30, 0.19, 0.10)
+		material.roughness = 1.0
+		clump.material_override = material
+		add_child(clump)
+		clump.global_position = start_position + Vector3(sin(float(i) * 1.9) * 0.5, 0.0, 0.0)
+		var landing := Vector3(3.0 + sin(float(i) * 1.3) * 0.9, 0.2, -10.0 + cos(float(i) * 1.5) * 0.7)
+		var tween := create_tween()
+		tween.tween_property(clump, "global_position", landing, 0.65 + float(i % 4) * 0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tween.parallel().tween_property(clump, "scale", Vector3.ZERO, 0.7)
+		tween.tween_callback(clump.queue_free)
 
 func _update_mission_progress() -> void:
 	while mission_index < MISSION_TARGETS.size() and delivered_soil >= float(MISSION_TARGETS[mission_index]):
@@ -284,7 +333,7 @@ func _refresh_soil_visuals() -> void:
 
 func _update_soil_hud() -> void:
 	if soil_label != null:
-		soil_label.text = "CAÇAMBA: %.1f / %.1f m³   |   ENTREGUE: %.1f m³\nTOTAL ESCAVADO: %.1f m³" % [bucket_load, bucket_capacity, delivered_soil, excavated_soil]
+		soil_label.text = "ESCAVADEIRA: %.1f / %.1f m³ | CAMINHÃO: %.1f / %.1f m³\nENTREGUE: %.1f m³ | ESCAVADO: %.1f m³" % [bucket_load, bucket_capacity, truck_load, truck_capacity, delivered_soil, excavated_soil]
 	if mission_label != null:
 		if mission_index < MISSION_TARGETS.size():
 			var target := float(MISSION_TARGETS[mission_index])
@@ -498,9 +547,10 @@ func _create_dump_truck() -> void:
 	var rear_gate := _make_box("DumpBedTailgate", Vector3(1.95, 0.82, 0.14), Color(0.72, 0.45, 0.045))
 	rear_gate.position = Vector3(0, 0.88, 1.82)
 	dump_bed_pivot.add_child(rear_gate)
-	var cargo := _make_box("TruckCargoSoil", Vector3(1.65, 0.35, 2.35), Color(0.31, 0.2, 0.11))
-	cargo.position = Vector3(0, 0.72, 0.48)
-	dump_bed_pivot.add_child(cargo)
+	truck_cargo_visual = _make_box("TruckCargoSoil", Vector3(1.65, 0.35, 2.35), Color(0.31, 0.2, 0.11))
+	truck_cargo_visual.position = Vector3(0, 0.72, 0.48)
+	truck_cargo_visual.visible = false
+	dump_bed_pivot.add_child(truck_cargo_visual)
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(2.6, 1.8, 5.1)
@@ -646,7 +696,7 @@ func _create_title_screen() -> void:
 	play.pressed.connect(_start_game)
 	content.add_child(play)
 	var footer := Label.new()
-	footer.text = "VERSÃO ANDROID 0.5.0  •  ACESSO ANTECIPADO"
+	footer.text = "VERSÃO ANDROID 0.5.1  •  ACESSO ANTECIPADO"
 	footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	footer.add_theme_font_size_override("font_size", 11)
 	footer.add_theme_color_override("font_color", Color(0.58, 0.65, 0.59))
@@ -669,7 +719,7 @@ func _create_hud() -> void:
 	panel.position = Vector2(16, 16)
 	panel.custom_minimum_size = Vector2(310, 122)
 	var label := Label.new()
-	label.text = "DIRT WORLD  |  ANDROID 0.5.0\nCONTROLES TOUCH\nDireção: lado esquerdo\nCabine, lança, braço e caçamba: lado direito\nCâmera: botões CAM"
+	label.text = "DIRT WORLD  |  ANDROID 0.5.1\nEscavadeira: cave e carregue o caminhão a até 7 m\nCaminhão: vá ao depósito, levante a caçamba e descarregue\nDireção: esquerda | hidráulicos e câmera: direita"
 	label.add_theme_font_size_override("font_size", 14)
 	panel.add_child(label)
 	root.add_child(panel)
@@ -701,7 +751,7 @@ func _create_hud() -> void:
 	var controls := [
 		["CAB E", "cabin_right"], ["CAB D", "cabin_left"], ["CAM ◀", "camera_left"], ["CAM ▶", "camera_right"],
 		["LANÇA +", "boom_up"], ["LANÇA -", "boom_down"], ["BRAÇO +", "arm_up"], ["BRAÇO -", "arm_down"],
-		["FECHAR", "bucket_curl"], ["ABRIR", "bucket_dump"], ["CAVAR", "dig_ground"], ["ENTREGAR", "unload_soil"],
+		["FECHAR", "bucket_curl"], ["ABRIR", "bucket_dump"], ["CAVAR", "dig_ground"], ["CARREGAR / DESCARREGAR", "unload_soil"],
 		["ZOOM +", "camera_zoom_in"], ["ZOOM -", "camera_zoom_out"]
 	]
 	for i in range(controls.size()):
@@ -896,6 +946,8 @@ func _physics_process(delta: float) -> void:
 		if Input.is_action_just_pressed("unload_soil"):
 			_try_unload_soil()
 	else:
+		if Input.is_action_just_pressed("unload_soil"):
+			_try_unload_soil()
 		if Input.is_action_pressed("truck_bed_up"):
 			dump_bed_angle = minf(dump_bed_angle + delta * 0.55, 0.72)
 		if Input.is_action_pressed("truck_bed_down"):
