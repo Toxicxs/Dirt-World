@@ -12,11 +12,18 @@ var bucket_pivot: Node3D
 var move_speed := 10.0
 var cabin_speed := 0.9
 var hydraulic_speed := 0.65
+var camera_pivot: Node3D
+var follow_camera: Camera3D
+var camera_orbit_speed := 1.35
+var camera_zoom_speed := 5.0
+var camera_min_distance := 6.0
+var camera_max_distance := 18.0
 
 func _ready() -> void:
 	_setup_input()
 	_create_environment()
 	_create_ground()
+	_create_site_props()
 	_create_asset_yard()
 	_create_vehicle()
 	_create_camera()
@@ -39,6 +46,10 @@ func _setup_input() -> void:
 	_add_key_action("arm_down", KEY_G)
 	_add_key_action("bucket_curl", KEY_Y)
 	_add_key_action("bucket_dump", KEY_H)
+	_add_key_action("camera_left", KEY_Z)
+	_add_key_action("camera_right", KEY_X)
+	_add_key_action("camera_zoom_in", KEY_C)
+	_add_key_action("camera_zoom_out", KEY_V)
 
 func _add_key_action(action_name: String, keycode: Key) -> void:
 	if not InputMap.has_action(action_name):
@@ -258,27 +269,95 @@ func _make_box(part_name: String, dimensions: Vector3, color: Color) -> MeshInst
 	return part
 
 func _create_camera() -> void:
-	var camera_pivot := Node3D.new()
-	camera_pivot.position = Vector3(0, 3.0, 0.5)
+	camera_pivot = Node3D.new()
+	camera_pivot.name = "FollowCameraPivot"
+	camera_pivot.position = Vector3(0, 2.7, 0.4)
 	vehicle.add_child(camera_pivot)
-	var camera := Camera3D.new()
-	camera.position = Vector3(0, 5.5, 10.0)
-	camera.rotation_degrees = Vector3(-22.0, 0, 0)
-	camera.current = true
-	camera.fov = 72.0
-	camera_pivot.add_child(camera)
+	follow_camera = Camera3D.new()
+	follow_camera.name = "ThirdPersonCamera"
+	follow_camera.position = Vector3(0, 6.0, 12.0)
+	follow_camera.rotation_degrees = Vector3(-24.0, 0, 0)
+	follow_camera.current = true
+	follow_camera.fov = 68.0
+	camera_pivot.add_child(follow_camera)
 
 func _create_hud() -> void:
 	var layer := CanvasLayer.new()
+	layer.name = "MobileControls"
+	var root := Control.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_PASS
+	layer.add_child(root)
 	var panel := PanelContainer.new()
-	panel.position = Vector2(18, 18)
-	panel.custom_minimum_size = Vector2(390, 150)
+	panel.position = Vector2(16, 16)
+	panel.custom_minimum_size = Vector2(310, 122)
 	var label := Label.new()
-	label.text = "DIRT WORLD  |  PROTÓTIPO 0.3\nWASD / setas: mover máquina\nQ / E: girar cabine\nR / F: levantar/baixar lança\nT / G: mover braço\nY / H: fechar/abrir caçamba"
-	label.add_theme_font_size_override("font_size", 16)
+	label.text = "DIRT WORLD  |  PROTÓTIPO 0.4\\nWASD / setas: dirigir\\nQ/E: cabine  •  R/F: lança\\nT/G: braço  •  Y/H: caçamba\\nZ/X ou botões: girar câmera"
+	label.add_theme_font_size_override("font_size", 14)
 	panel.add_child(label)
-	layer.add_child(panel)
+	root.add_child(panel)
+	var viewport_size := get_viewport().get_visible_rect().size
+	_add_mobile_button(root, "▲", "move_forward", Vector2(104, viewport_size.y - 202), Vector2(68, 58))
+	_add_mobile_button(root, "▼", "move_back", Vector2(104, viewport_size.y - 76), Vector2(68, 58))
+	_add_mobile_button(root, "◀", "move_left", Vector2(32, viewport_size.y - 139), Vector2(68, 58))
+	_add_mobile_button(root, "▶", "move_right", Vector2(176, viewport_size.y - 139), Vector2(68, 58))
+	var right_x := viewport_size.x - 304.0
+	_add_mobile_button(root, "CAB E", "cabin_right", Vector2(right_x + 72, viewport_size.y - 202), Vector2(68, 58))
+	_add_mobile_button(root, "CAB D", "cabin_left", Vector2(right_x + 144, viewport_size.y - 202), Vector2(68, 58))
+	_add_mobile_button(root, "LANÇA +", "boom_up", Vector2(right_x, viewport_size.y - 139), Vector2(76, 58))
+	_add_mobile_button(root, "LANÇA -", "boom_down", Vector2(right_x + 80, viewport_size.y - 139), Vector2(76, 58))
+	_add_mobile_button(root, "BRAÇO +", "arm_up", Vector2(right_x + 160, viewport_size.y - 139), Vector2(76, 58))
+	_add_mobile_button(root, "BRAÇO -", "arm_down", Vector2(right_x + 240, viewport_size.y - 139), Vector2(76, 58))
+	_add_mobile_button(root, "FECHAR", "bucket_curl", Vector2(right_x + 48, viewport_size.y - 76), Vector2(86, 58))
+	_add_mobile_button(root, "ABRIR", "bucket_dump", Vector2(right_x + 142, viewport_size.y - 76), Vector2(86, 58))
+	_add_mobile_button(root, "CAM ◀", "camera_left", Vector2(right_x + 240, viewport_size.y - 76), Vector2(76, 58))
+	_add_mobile_button(root, "CAM ▶", "camera_right", Vector2(right_x + 240, viewport_size.y - 202), Vector2(76, 58))
 	add_child(layer)
+
+func _add_mobile_button(parent: Control, caption: String, action_name: String, button_position: Vector2, button_size: Vector2) -> void:
+	var button := Button.new()
+	button.text = caption
+	button.position = button_position
+	button.custom_minimum_size = button_size
+	button.size = button_size
+	button.focus_mode = Control.FOCUS_NONE
+	button.mouse_filter = Control.MOUSE_FILTER_STOP
+	button.add_theme_font_size_override("font_size", 13)
+	button.modulate = Color(1, 1, 1, 0.88)
+	button.button_down.connect(func(): Input.action_press(action_name))
+	button.button_up.connect(func(): Input.action_release(action_name))
+	parent.add_child(button)
+
+func _create_site_props() -> void:
+	var road_material := Color(0.16, 0.17, 0.16)
+	var road_a := _make_box("MainServiceRoad", Vector3(240, 0.07, 8), road_material)
+	road_a.position = Vector3(0, 0.025, -22)
+	add_child(road_a)
+	var road_b := _make_box("CrossServiceRoad", Vector3(8, 0.07, 240), road_material)
+	road_b.position = Vector3(21, 0.026, 0)
+	add_child(road_b)
+	for i in range(-14, 15):
+		var stripe := _make_box("RoadCenterStripe", Vector3(2.0, 0.025, 0.16), Color(0.82, 0.76, 0.48))
+		stripe.position = Vector3(float(i) * 4.0, 0.075, -22)
+		add_child(stripe)
+	for i in range(9):
+		var barrier := _make_box("ConcreteSafetyBarrier", Vector3(2.0, 0.8, 0.55), Color(0.66, 0.65, 0.59))
+		barrier.position = Vector3(-18.0 + i * 4.5, 0.42, -16.0)
+		add_child(barrier)
+	for i in range(12):
+		var mound := MeshInstance3D.new()
+		mound.name = "EarthMound"
+		var mound_mesh := SphereMesh.new()
+		mound_mesh.radius = 2.2 + float(i % 3) * 0.6
+		mound_mesh.height = 1.4 + float(i % 2) * 0.5
+		mound.mesh = mound_mesh
+		var dirt := StandardMaterial3D.new()
+		dirt.albedo_color = Color(0.32 + float(i % 3) * 0.025, 0.25, 0.16)
+		dirt.roughness = 1.0
+		mound.material_override = dirt
+		mound.position = Vector3(-105.0 + float(i) * 19.0, 0.25, 92.0 if i % 2 == 0 else -92.0)
+		mound.scale = Vector3(1.5, 0.55, 1.0)
+		add_child(mound)
 
 func _physics_process(delta: float) -> void:
 	if vehicle == null:
@@ -311,6 +390,14 @@ func _physics_process(delta: float) -> void:
 		bucket_pivot.rotate_x(hydraulic_speed * delta)
 	if Input.is_action_pressed("bucket_dump"):
 		bucket_pivot.rotate_x(-hydraulic_speed * delta)
+	if Input.is_action_pressed("camera_left"):
+		camera_pivot.rotate_y(camera_orbit_speed * delta)
+	if Input.is_action_pressed("camera_right"):
+		camera_pivot.rotate_y(-camera_orbit_speed * delta)
+	if Input.is_action_pressed("camera_zoom_in"):
+		follow_camera.position.z = max(camera_min_distance, follow_camera.position.z - camera_zoom_speed * delta)
+	if Input.is_action_pressed("camera_zoom_out"):
+		follow_camera.position.z = min(camera_max_distance, follow_camera.position.z + camera_zoom_speed * delta)
 
 
 func _create_asset_yard() -> void:
