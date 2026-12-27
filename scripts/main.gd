@@ -24,6 +24,9 @@ var terrain_resolution := 49
 var terrain_step := WORLD_SIZE / 48.0
 var terrain_rebuild_timer := 0.0
 var excavated_soil := 0.0
+var bucket_load := 0.0
+var delivered_soil := 0.0
+var bucket_capacity := 6.0
 var soil_label: Label
 var camera_min_distance := 6.0
 var camera_max_distance := 18.0
@@ -44,7 +47,7 @@ func _configure_mobile_actions() -> void:
 		"move_left", "move_right", "move_forward", "move_back",
 		"cabin_left", "cabin_right", "boom_up", "boom_down",
 		"arm_up", "arm_down", "bucket_curl", "bucket_dump",
-		"camera_left", "camera_right", "camera_zoom_in", "camera_zoom_out", "dig_ground"
+		"camera_left", "camera_right", "camera_zoom_in", "camera_zoom_out", "dig_ground", "unload_soil"
 	]
 	for action_name in mobile_actions:
 		if not InputMap.has_action(action_name):
@@ -118,6 +121,8 @@ func _dig_terrain(delta: float) -> void:
 	terrain_rebuild_timer -= delta
 	if terrain_rebuild_timer > 0.0 or not Input.is_action_pressed("dig_ground"):
 		return
+	if bucket_load >= bucket_capacity:
+		return
 	# A caçamba precisa estar próxima do solo para remover material.
 	var bucket_tip := bucket_pivot.to_global(Vector3(0.0, -0.38, -0.62))
 	var local_tip := terrain_body.to_local(bucket_tip)
@@ -143,11 +148,30 @@ func _dig_terrain(delta: float) -> void:
 			terrain_heights[index] = maxf(-2.5, old_height - amount)
 			removed += old_height - terrain_heights[index]
 	if removed > 0.001:
-		excavated_soil += removed
-		if soil_label != null:
-			soil_label.text = "TERRA ESCAVADA: %.1f m³" % excavated_soil
+		# Conversão inicial aproximada para volume de carga, limitada pela caçamba.
+		var collected_volume := removed * 0.04
+		var accepted_volume := minf(collected_volume, bucket_capacity - bucket_load)
+		bucket_load += accepted_volume
+		excavated_soil += accepted_volume
+		_update_soil_hud()
 		_rebuild_terrain_mesh()
 		terrain_rebuild_timer = 0.22
+
+func _try_unload_soil() -> void:
+	if bucket_load <= 0.0:
+		return
+	# Ponto de entrega ao lado do caminhão basculante estacionado no pátio.
+	var delivery_point := Vector3(3.0, 0.0, -13.0)
+	var distance_to_truck := Vector2(vehicle.global_position.x - delivery_point.x, vehicle.global_position.z - delivery_point.z).length()
+	if distance_to_truck > 9.0:
+		return
+	delivered_soil += bucket_load
+	bucket_load = 0.0
+	_update_soil_hud()
+
+func _update_soil_hud() -> void:
+	if soil_label != null:
+		soil_label.text = "CAÇAMBA: %.1f / %.1f m³   |   ENTREGUE: %.1f m³\nTOTAL ESCAVADO: %.1f m³" % [bucket_load, bucket_capacity, delivered_soil, excavated_soil]
 
 
 func _terrain_height(x: float, z: float) -> float:
@@ -359,9 +383,9 @@ func _create_hud() -> void:
 	panel.add_child(label)
 	root.add_child(panel)
 	soil_label = Label.new()
-	soil_label.text = "TERRA ESCAVADA: 0.0 m³"
+	soil_label.text = "CAÇAMBA: 0.0 / 6.0 m³   |   ENTREGUE: 0.0 m³\nTOTAL ESCAVADO: 0.0 m³"
 	soil_label.position = Vector2(18, 150)
-	soil_label.add_theme_font_size_override("font_size", 18)
+	soil_label.add_theme_font_size_override("font_size", 16)
 	root.add_child(soil_label)
 	var viewport_size := get_viewport().get_visible_rect().size
 	_add_mobile_button(root, "▲", "move_forward", Vector2(104, viewport_size.y - 202), Vector2(68, 58))
@@ -378,6 +402,7 @@ func _create_hud() -> void:
 	_add_mobile_button(root, "FECHAR", "bucket_curl", Vector2(right_x + 48, viewport_size.y - 76), Vector2(86, 58))
 	_add_mobile_button(root, "ABRIR", "bucket_dump", Vector2(right_x + 142, viewport_size.y - 76), Vector2(86, 58))
 	_add_mobile_button(root, "CAVAR", "dig_ground", Vector2(right_x, viewport_size.y - 76), Vector2(86, 58))
+	_add_mobile_button(root, "ENTREGAR", "unload_soil", Vector2(right_x + 94, viewport_size.y - 76), Vector2(96, 58))
 	_add_mobile_button(root, "CAM ◀", "camera_left", Vector2(right_x + 240, viewport_size.y - 76), Vector2(76, 58))
 	_add_mobile_button(root, "CAM ▶", "camera_right", Vector2(right_x + 240, viewport_size.y - 202), Vector2(76, 58))
 	add_child(layer)
@@ -442,6 +467,8 @@ func _physics_process(delta: float) -> void:
 		vehicle.velocity.y = 0.0
 	vehicle.move_and_slide()
 	_dig_terrain(delta)
+	if Input.is_action_just_pressed("unload_soil"):
+		_try_unload_soil()
 
 	if Input.is_action_pressed("cabin_left"):
 		cabin.rotate_y(cabin_speed * delta)
