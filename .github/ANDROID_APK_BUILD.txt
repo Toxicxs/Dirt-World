@@ -1,1 +1,2 @@
 Android debug APK is built by .github/workflows/android-apk.yml. The generated APK is uploaded as the DirtWorld-Android-APK workflow artifact.
+Updated SDK setup after first runner test.
