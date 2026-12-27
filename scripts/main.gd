@@ -20,7 +20,6 @@ var camera_min_distance := 6.0
 var camera_max_distance := 18.0
 
 func _ready() -> void:
-	_setup_input()
 	_create_environment()
 	_create_ground()
 	_create_site_props()
@@ -28,35 +27,6 @@ func _ready() -> void:
 	_create_vehicle()
 	_create_camera()
 	_create_hud()
-
-func _setup_input() -> void:
-	_add_key_action("move_forward", KEY_W)
-	_add_key_action("move_back", KEY_S)
-	_add_key_action("move_left", KEY_A)
-	_add_key_action("move_right", KEY_D)
-	_add_key_action("move_forward", KEY_UP)
-	_add_key_action("move_back", KEY_DOWN)
-	_add_key_action("move_left", KEY_LEFT)
-	_add_key_action("move_right", KEY_RIGHT)
-	_add_key_action("cabin_left", KEY_Q)
-	_add_key_action("cabin_right", KEY_E)
-	_add_key_action("boom_up", KEY_R)
-	_add_key_action("boom_down", KEY_F)
-	_add_key_action("arm_up", KEY_T)
-	_add_key_action("arm_down", KEY_G)
-	_add_key_action("bucket_curl", KEY_Y)
-	_add_key_action("bucket_dump", KEY_H)
-	_add_key_action("camera_left", KEY_Z)
-	_add_key_action("camera_right", KEY_X)
-	_add_key_action("camera_zoom_in", KEY_C)
-	_add_key_action("camera_zoom_out", KEY_V)
-
-func _add_key_action(action_name: String, keycode: Key) -> void:
-	if not InputMap.has_action(action_name):
-		InputMap.add_action(action_name)
-	var event := InputEventKey.new()
-	event.physical_keycode = keycode
-	InputMap.action_add_event(action_name, event)
 
 func _create_environment() -> void:
 	var sun := DirectionalLight3D.new()
@@ -301,7 +271,7 @@ func _create_hud() -> void:
 	_add_mobile_button(root, "▼", "move_back", Vector2(104, viewport_size.y - 76), Vector2(68, 58))
 	_add_mobile_button(root, "◀", "move_left", Vector2(32, viewport_size.y - 139), Vector2(68, 58))
 	_add_mobile_button(root, "▶", "move_right", Vector2(176, viewport_size.y - 139), Vector2(68, 58))
-	var right_x := viewport_size.x - 304.0
+	var right_x := viewport_size.x - 328.0
 	_add_mobile_button(root, "CAB E", "cabin_right", Vector2(right_x + 72, viewport_size.y - 202), Vector2(68, 58))
 	_add_mobile_button(root, "CAB D", "cabin_left", Vector2(right_x + 144, viewport_size.y - 202), Vector2(68, 58))
 	_add_mobile_button(root, "LANÇA +", "boom_up", Vector2(right_x, viewport_size.y - 139), Vector2(76, 58))
