@@ -58,6 +58,10 @@ func _run_physics_smoke_test() -> void:
 		push_error("SMOKE_TEST_FAIL: playable dump truck or articulated bed missing")
 		quit(1)
 		return
+	if scene.get("truck_wheel_parts").size() != 4 or scene.get("truck_front_wheels").size() != 2:
+		push_error("SMOKE_TEST_FAIL: truck wheel animation/steering references missing")
+		quit(1)
+		return
 	scene.call("_switch_active_vehicle")
 	if scene.get("vehicle") != truck:
 		push_error("SMOKE_TEST_FAIL: vehicle switching did not activate dump truck")
@@ -69,6 +73,20 @@ func _run_physics_smoke_test() -> void:
 	Input.action_release("truck_bed_up")
 	if float(scene.get("dump_bed_angle")) <= 0.05:
 		push_error("SMOKE_TEST_FAIL: dump bed hydraulic lift did not respond")
+		quit(1)
+		return
+	var truck_start := truck.global_position
+	var wheel_start := (scene.get("truck_wheel_parts") as Array)[0].rotation.x
+	Input.action_press("move_forward")
+	for frame in range(24):
+		await physics_frame
+	Input.action_release("move_forward")
+	if truck.global_position.distance_to(truck_start) < 0.2:
+		push_error("SMOKE_TEST_FAIL: dump truck did not drive")
+		quit(1)
+		return
+	if absf((scene.get("truck_wheel_parts") as Array)[0].rotation.x - wheel_start) < 0.05:
+		push_error("SMOKE_TEST_FAIL: dump truck wheels did not rotate")
 		quit(1)
 		return
 	scene.call("_switch_active_vehicle")

@@ -12,6 +12,8 @@ var dump_bed_angle := 0.0
 var truck_load := 0.0
 var truck_capacity := 18.0
 var truck_cargo_visual: MeshInstance3D
+var truck_wheel_parts: Array[MeshInstance3D] = []
+var truck_front_wheels: Array[MeshInstance3D] = []
 var cabin: Node3D
 var boom_pivot: Node3D
 var arm_pivot: Node3D
@@ -171,9 +173,12 @@ func _create_recovery_floor() -> void:
 func _recover_vehicle_if_fallen() -> void:
 	if vehicle.global_position.y < -4.5:
 		fall_recovery_count += 1
-		vehicle.global_position = Vector3(0.0, _terrain_height(0.0, 0.0) + 0.9, 0.0)
+		if vehicle == dump_truck:
+			vehicle.global_position = Vector3(18.0, _terrain_height(18.0, 14.0) + 1.05, 14.0)
+		else:
+			vehicle.global_position = Vector3(0.0, _terrain_height(0.0, 0.0) + 0.9, 0.0)
 		vehicle.velocity = Vector3.ZERO
-		push_warning("Escavadeira recuperada após perda de contato com o terreno.")
+		push_warning("Veículo recuperado após perda de contato com o terreno.")
 
 func _terrain_vertex(x: int, z: int) -> Vector3:
 	var world_x := -WORLD_SIZE * 0.5 + float(x) * terrain_step
@@ -526,6 +531,9 @@ func _create_dump_truck() -> void:
 			wheel.position = Vector3(side * 1.12, -0.35, z)
 			wheel.rotation.z = PI / 2.0
 			dump_truck.add_child(wheel)
+			truck_wheel_parts.append(wheel)
+			if z < 0.0:
+				truck_front_wheels.append(wheel)
 			var hub := _make_cylinder("TruckWheelHub", 0.22, 0.34, Color(0.48, 0.49, 0.46))
 			hub.position = Vector3(side * 1.13, -0.35, z)
 			hub.rotation.z = PI / 2.0
@@ -927,13 +935,25 @@ func _physics_process(delta: float) -> void:
 		_switch_active_vehicle()
 	var input_dir := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var forward_input := -input_dir.y
-	# Esteiras independentes: a máquina avança no próprio eixo e gira por diferencial.
-	if absf(input_dir.x) > 0.05:
-		var steering_factor := signf(forward_input) if absf(forward_input) > 0.05 else 1.0
-		vehicle.rotate_y(-input_dir.x * 1.15 * delta * steering_factor)
+	var active_speed := move_speed if vehicle == excavator_vehicle else 8.0
+	if vehicle == excavator_vehicle:
+		# Direção diferencial das esteiras.
+		if absf(input_dir.x) > 0.05:
+			var steering_factor := signf(forward_input) if absf(forward_input) > 0.05 else 1.0
+			vehicle.rotate_y(-input_dir.x * 1.15 * delta * steering_factor)
+	else:
+		# Caminhão usa direção dianteira e esterçamento progressivo.
+		for wheel in truck_front_wheels:
+			wheel.rotation.y = -input_dir.x * 0.42
+		if absf(input_dir.x) > 0.05 and absf(forward_input) > 0.02:
+			vehicle.rotate_y(-input_dir.x * 0.82 * delta * signf(forward_input))
 	var forward_direction := -vehicle.global_transform.basis.z
-	vehicle.velocity.x = forward_direction.x * forward_input * move_speed
-	vehicle.velocity.z = forward_direction.z * forward_input * move_speed
+	vehicle.velocity.x = forward_direction.x * forward_input * active_speed
+	vehicle.velocity.z = forward_direction.z * forward_input * active_speed
+	if vehicle == dump_truck:
+		var wheel_spin := forward_input * active_speed * delta / 0.53
+		for wheel in truck_wheel_parts:
+			wheel.rotate_x(wheel_spin)
 	if not vehicle.is_on_floor():
 		vehicle.velocity.y -= 24.0 * delta
 	else:
@@ -946,6 +966,9 @@ func _physics_process(delta: float) -> void:
 		if Input.is_action_just_pressed("unload_soil"):
 			_try_unload_soil()
 	else:
+		var truck_motion := Vector2(vehicle.velocity.x, vehicle.velocity.z).length()
+		if truck_motion > 0.4:
+			_spawn_dust_puff()
 		if Input.is_action_just_pressed("unload_soil"):
 			_try_unload_soil()
 		if Input.is_action_pressed("truck_bed_up"):
