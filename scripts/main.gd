@@ -32,6 +32,9 @@ var bucket_soil_visual: MeshInstance3D
 var boom_rod: MeshInstance3D
 var arm_rod: MeshInstance3D
 var delivered_pile: MeshInstance3D
+var track_animation_parts: Array[Node3D] = []
+var warning_beacon: MeshInstance3D
+var animation_clock := 0.0
 var unload_in_progress := false
 var camera_min_distance := 6.0
 var camera_max_distance := 18.0
@@ -252,11 +255,13 @@ func _create_vehicle() -> void:
 			wheel.position = Vector3(side * 1.22, -0.2, z)
 			wheel.rotation.z = PI / 2.0
 			vehicle.add_child(wheel)
+			track_animation_parts.append(wheel)
 		for i in range(5):
 			var roller := _make_cylinder("TrackRoller", 0.2, 0.4, Color(0.25, 0.26, 0.24))
 			roller.position = Vector3(side * 1.24, -0.32, -1.0 + i * 0.5)
 			roller.rotation.z = PI / 2.0
 			vehicle.add_child(roller)
+			track_animation_parts.append(roller)
 		for i in range(20):
 			var shoe := _make_box("IndividualTrackShoe", Vector3(0.59, 0.11, 0.16), Color(0.11, 0.12, 0.11))
 			shoe.position = Vector3(side * 1.21, -0.2 + (0.48 if i % 2 == 0 else -0.48), -1.68 + i * 0.17)
@@ -369,9 +374,9 @@ func _create_vehicle() -> void:
 		var lamp := _make_box("WorkLight", Vector3(0.26, 0.15, 0.12), Color(0.95, 0.96, 0.8))
 		lamp.position = Vector3(side * 0.55, 2.05, -0.92)
 		cabin.add_child(lamp)
-	var beacon := _make_cylinder("AmberWarningBeacon", 0.09, 0.18, Color(1.0, 0.48, 0.03))
-	beacon.position = Vector3(0.45, 2.13, 0.15)
-	cabin.add_child(beacon)
+	warning_beacon = _make_cylinder("AmberWarningBeacon", 0.09, 0.18, Color(1.0, 0.48, 0.03))
+	warning_beacon.position = Vector3(0.45, 2.13, 0.15)
+	cabin.add_child(warning_beacon)
 
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
@@ -508,6 +513,20 @@ func _create_site_props() -> void:
 		mound.scale = Vector3(1.5, 0.55, 1.0)
 		add_child(mound)
 
+
+func _animate_machinery(delta: float, input_dir: Vector2) -> void:
+	animation_clock += delta
+	# Rodas e roletes giram conforme o deslocamento da escavadeira.
+	var track_rotation := -input_dir.y * move_speed * delta / 0.46
+	for part in track_animation_parts:
+		part.rotate_x(track_rotation)
+	# Vibração discreta da cabine e giroflex intermitente.
+	if cabin != null:
+		var movement_factor := clampf(input_dir.length(), 0.0, 1.0)
+		cabin.rotation.z = sin(animation_clock * 18.0) * 0.006 * movement_factor
+	if warning_beacon != null:
+		warning_beacon.visible = fposmod(animation_clock, 0.8) < 0.4
+
 func _physics_process(delta: float) -> void:
 	if vehicle == null:
 		return
@@ -522,6 +541,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		vehicle.velocity.y = 0.0
 	vehicle.move_and_slide()
+	_animate_machinery(delta, input_dir)
 	_dig_terrain(delta)
 	if Input.is_action_just_pressed("unload_soil"):
 		_try_unload_soil()
