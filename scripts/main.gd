@@ -48,6 +48,8 @@ var title_overlay: Control
 var operator_root: Node3D
 var operator_head: MeshInstance3D
 var operator_body: MeshInstance3D
+var dust_cooldown := 0.0
+var dust_material: StandardMaterial3D
 const MISSION_TARGETS := [6.0, 18.0, 36.0]
 const MISSION_NAMES := ["Limpeza do terreno", "Abertura da vala", "Preparação da fundação"]
 const MISSION_REWARDS := [500, 1200, 2500]
@@ -57,6 +59,7 @@ func _ready() -> void:
 	_create_environment()
 	_create_ground()
 	_create_site_props()
+	_create_landscape_details()
 	_create_asset_yard()
 	_create_vehicle()
 	_create_camera()
@@ -627,11 +630,12 @@ func _create_hud() -> void:
 	_add_mobile_button(root, "▼", "move_back", Vector2(92, viewport_size.y - 62), Vector2(58, 50))
 	_add_mobile_button(root, "◀", "move_left", Vector2(28, viewport_size.y - 118), Vector2(58, 50))
 	_add_mobile_button(root, "▶", "move_right", Vector2(156, viewport_size.y - 118), Vector2(58, 50))
-	var right_x := viewport_size.x - 320.0
-	var button_w := 76.0
-	var button_h := 48.0
+	var button_w := clampf((viewport_size.x * 0.48 - 12.0) / 4.0, 44.0, 76.0)
+	var button_h := 46.0
 	var gap_x := 4.0
-	var start_y := viewport_size.y - 214.0
+	var right_panel_width := button_w * 4.0 + gap_x * 3.0
+	var right_x := viewport_size.x - right_panel_width - 12.0
+	var start_y := viewport_size.y - 204.0
 	var controls := [
 		["CAB E", "cabin_right"], ["CAB D", "cabin_left"], ["CAM ◀", "camera_left"], ["CAM ▶", "camera_right"],
 		["LANÇA +", "boom_up"], ["LANÇA -", "boom_down"], ["BRAÇO +", "arm_up"], ["BRAÇO -", "arm_down"],
@@ -641,7 +645,7 @@ func _create_hud() -> void:
 	for i in range(controls.size()):
 		var row_index := int(i / 4)
 		var column_index := i % 4
-		var button_pos := Vector2(right_x + column_index * (button_w + gap_x), start_y + row_index * 52.0)
+		var button_pos := Vector2(right_x + column_index * (button_w + gap_x), start_y + row_index * 49.0)
 		_add_mobile_button(root, controls[i][0], controls[i][1], button_pos, Vector2(button_w, button_h))
 	add_child(layer)
 
@@ -653,7 +657,7 @@ func _add_mobile_button(parent: Control, caption: String, action_name: String, b
 	button.size = button_size
 	button.focus_mode = Control.FOCUS_NONE
 	button.mouse_filter = Control.MOUSE_FILTER_STOP
-	button.add_theme_font_size_override("font_size", 12)
+	button.add_theme_font_size_override("font_size", 10)
 	button.add_theme_color_override("font_color", Color(0.96, 0.97, 0.94))
 	var normal_style := StyleBoxFlat.new()
 	normal_style.bg_color = Color(0.10, 0.14, 0.13, 0.92)
@@ -705,6 +709,53 @@ func _create_site_props() -> void:
 		add_child(mound)
 
 
+func _create_landscape_details() -> void:
+	# Vegetação baixa e elementos de obra distribuídos na borda do canteiro.
+	for i in range(34):
+		var angle := TAU * float(i) / 34.0
+		var radius := 78.0 + float(i % 4) * 8.0
+		var x := cos(angle) * radius
+		var z := sin(angle) * radius
+		var trunk := _make_cylinder("TreeTrunk", 0.22, 1.7, Color(0.25, 0.17, 0.1))
+		trunk.position = Vector3(x, 0.82, z)
+		add_child(trunk)
+		var crown := MeshInstance3D.new()
+		crown.name = "TreeCanopy"
+		var crown_mesh := SphereMesh.new()
+		crown_mesh.radius = 1.25 + float(i % 3) * 0.18
+		crown_mesh.height = 2.5 + float(i % 3) * 0.25
+		crown.mesh = crown_mesh
+		var foliage := StandardMaterial3D.new()
+		foliage.albedo_color = [Color(0.16,0.29,0.13), Color(0.21,0.34,0.16), Color(0.28,0.36,0.17)][i % 3]
+		foliage.roughness = 1.0
+		crown.material_override = foliage
+		crown.position = Vector3(x, 2.15, z)
+		add_child(crown)
+	for i in range(12):
+		var cone := _make_cylinder("SafetyCone", 0.22, 0.68, Color(0.95, 0.28, 0.035))
+		cone.position = Vector3(-14.0 + float(i) * 2.5, 0.34, -8.0)
+		add_child(cone)
+		var cone_base := _make_box("SafetyConeBase", Vector3(0.55, 0.08, 0.55), Color(0.12, 0.12, 0.11))
+		cone_base.position = Vector3(-14.0 + float(i) * 2.5, 0.04, -8.0)
+		add_child(cone_base)
+	# Escritório modular e refletores do canteiro.
+	var office := _make_box("SiteOffice", Vector3(7.0, 2.8, 4.2), Color(0.72, 0.74, 0.69))
+	office.position = Vector3(-24.0, 1.4, -28.0)
+	add_child(office)
+	var office_roof := _make_box("SiteOfficeRoof", Vector3(7.3, 0.18, 4.5), Color(0.15, 0.2, 0.19))
+	office_roof.position = Vector3(-24.0, 2.88, -28.0)
+	add_child(office_roof)
+	var office_window := _make_box("SiteOfficeWindow", Vector3(2.0, 1.0, 0.06), Color(0.12, 0.27, 0.31))
+	office_window.position = Vector3(-24.0, 1.8, -25.87)
+	add_child(office_window)
+	for x in [-34.0, 34.0]:
+		var pole := _make_cylinder("FloodlightPole", 0.12, 8.0, Color(0.18,0.19,0.18))
+		pole.position = Vector3(x, 4.0, -30.0)
+		add_child(pole)
+		var lamp := _make_box("FloodlightHead", Vector3(0.9,0.35,0.5), Color(0.92,0.88,0.68))
+		lamp.position = Vector3(x, 8.0, -30.0)
+		add_child(lamp)
+
 func _add_static_box_collider(collider_name: String, dimensions: Vector3, world_position: Vector3) -> void:
 	var body := StaticBody3D.new()
 	body.name = collider_name
@@ -716,8 +767,32 @@ func _add_static_box_collider(collider_name: String, dimensions: Vector3, world_
 	body.add_child(collision)
 	add_child(body)
 
+func _spawn_dust_puff() -> void:
+	var puff := MeshInstance3D.new()
+	puff.name = "GroundDustPuff"
+	var puff_mesh := SphereMesh.new()
+	puff_mesh.radius = 0.28
+	puff_mesh.height = 0.24
+	puff.mesh = puff_mesh
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.52, 0.43, 0.30, 0.42)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	puff.material_override = mat
+	add_child(puff)
+	var rear := vehicle.global_position + vehicle.global_transform.basis.z * 1.5 + Vector3(0.0, 0.18, 0.0)
+	puff.global_position = rear
+	var tween := create_tween()
+	tween.tween_property(puff, "scale", Vector3(2.4, 1.2, 2.4), 0.65)
+	tween.parallel().tween_property(puff, "transparency", 1.0, 0.65)
+	tween.tween_callback(puff.queue_free)
+
 func _animate_machinery(delta: float, input_dir: Vector2) -> void:
 	animation_clock += delta
+	dust_cooldown = maxf(0.0, dust_cooldown - delta)
+	if input_dir.length() > 0.2 and dust_cooldown <= 0.0:
+		_spawn_dust_puff()
+		dust_cooldown = 0.24
 	# Rodas e roletes giram conforme o deslocamento da escavadeira.
 	var track_rotation := -input_dir.y * move_speed * delta / 0.46
 	for part in track_animation_parts:
