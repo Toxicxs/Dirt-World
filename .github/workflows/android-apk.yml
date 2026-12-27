@@ -69,8 +69,22 @@ jobs:
           cd ../..
           du -sh assets/mint_machinery
           
-      - name: Import project
-        run: godot-bin/Godot_v4.3-stable_linux.x86_64 --headless --editor --path . --quit
+      - name: Import and validate project scripts
+        run: |
+          set -o pipefail
+          godot-bin/Godot_v4.3-stable_linux.x86_64 --headless --editor --path . --quit 2>&1 | tee godot-import.log
+          if grep -E "SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:" godot-import.log; then
+            echo "Godot reported script errors during import. APK export blocked."
+            exit 1
+          fi
+      - name: Runtime smoke test
+        run: |
+          set -o pipefail
+          godot-bin/Godot_v4.3-stable_linux.x86_64 --headless --path . --quit-after 10 2>&1 | tee godot-runtime.log
+          if grep -E "SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|Invalid call|Invalid get index|Node not found" godot-runtime.log; then
+            echo "Godot runtime smoke test failed. APK export blocked."
+            exit 1
+          fi
 
       - name: Export Android APK
         run: |

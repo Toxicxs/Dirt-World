@@ -231,7 +231,7 @@ func _update_soil_hud() -> void:
 
 func _terrain_height(x: float, z: float) -> float:
 	var distance_from_worksite := Vector2(x, z).length()
-	var hill_blend := clamp((distance_from_worksite - 28.0) / 52.0, 0.0, 1.0)
+	var hill_blend := clampf((distance_from_worksite - 28.0) / 52.0, 0.0, 1.0)
 	hill_blend = smoothstep(0.0, 1.0, hill_blend)
 	var broad_hills := sin(x * 0.047) * 1.15 + cos(z * 0.052) * 0.9
 	var small_undulation := sin((x + z) * 0.12) * 0.22 + cos((x - z) * 0.09) * 0.18
