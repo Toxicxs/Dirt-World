@@ -26,6 +26,8 @@ jobs:
             echo "Godot reported script errors during import. APK export blocked."
             exit 1
           fi
+      - name: Verify terrain physics and player spawn
+        run: godot-bin/Godot_v4.3-stable_linux.x86_64 --headless --path . --script res://scripts/physics_smoke_test.gd
       - name: Runtime smoke test
         run: |
           set -o pipefail

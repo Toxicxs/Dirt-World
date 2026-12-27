@@ -38,6 +38,8 @@ var animation_clock := 0.0
 var unload_in_progress := false
 var camera_min_distance := 6.0
 var camera_max_distance := 18.0
+var fall_recovery_count := 0
+var recovery_floor: StaticBody3D
 
 func _ready() -> void:
 	_configure_mobile_actions()
@@ -99,6 +101,7 @@ func _create_ground() -> void:
 			terrain_heights[z * terrain_resolution + x] = _terrain_height(world_x, world_z)
 	add_child(terrain_body)
 	_rebuild_terrain_mesh()
+	_create_recovery_floor()
 
 func _rebuild_terrain_mesh() -> void:
 	var surface := SurfaceTool.new()
@@ -118,7 +121,28 @@ func _rebuild_terrain_mesh() -> void:
 	surface.generate_normals()
 	var generated_mesh := surface.commit()
 	terrain_surface.mesh = generated_mesh
-	terrain_collision.shape = generated_mesh.create_trimesh_shape()
+	var collision_mesh := generated_mesh.create_trimesh_shape() as ConcavePolygonShape3D
+	collision_mesh.backface_collision = true
+	terrain_collision.shape = collision_mesh
+
+func _create_recovery_floor() -> void:
+	# Piso de segurança abaixo do mapa para impedir quedas infinitas.
+	recovery_floor = StaticBody3D.new()
+	recovery_floor.name = "WorldRecoveryFloor"
+	recovery_floor.position = Vector3(0.0, -8.0, 0.0)
+	var floor_shape := CollisionShape3D.new()
+	var floor_box := BoxShape3D.new()
+	floor_box.size = Vector3(WORLD_SIZE + 40.0, 1.0, WORLD_SIZE + 40.0)
+	floor_shape.shape = floor_box
+	recovery_floor.add_child(floor_shape)
+	add_child(recovery_floor)
+
+func _recover_vehicle_if_fallen() -> void:
+	if vehicle.global_position.y < -4.5:
+		fall_recovery_count += 1
+		vehicle.global_position = Vector3(0.0, _terrain_height(0.0, 0.0) + 0.9, 0.0)
+		vehicle.velocity = Vector3.ZERO
+		push_warning("Escavadeira recuperada após perda de contato com o terreno.")
 
 func _terrain_vertex(x: int, z: int) -> Vector3:
 	var world_x := -WORLD_SIZE * 0.5 + float(x) * terrain_step
@@ -240,7 +264,9 @@ func _terrain_height(x: float, z: float) -> float:
 func _create_vehicle() -> void:
 	vehicle = CharacterBody3D.new()
 	vehicle.name = "DetailedExcavator"
-	vehicle.position = Vector3(0, 1.0, 0)
+	vehicle.position = Vector3(0, _terrain_height(0.0, 0.0) + 0.9, 0)
+	vehicle.floor_snap_length = 0.55
+	vehicle.floor_max_angle = deg_to_rad(52.0)
 	var chassis := _make_box("SteelUndercarriage", Vector3(2.1, 0.5, 2.8), Color(0.15, 0.16, 0.15))
 	chassis.position.y = -0.25
 	vehicle.add_child(chassis)
@@ -449,23 +475,26 @@ func _create_hud() -> void:
 	soil_label.add_theme_font_size_override("font_size", 16)
 	root.add_child(soil_label)
 	var viewport_size := get_viewport().get_visible_rect().size
-	_add_mobile_button(root, "▲", "move_forward", Vector2(104, viewport_size.y - 202), Vector2(68, 58))
-	_add_mobile_button(root, "▼", "move_back", Vector2(104, viewport_size.y - 76), Vector2(68, 58))
-	_add_mobile_button(root, "◀", "move_left", Vector2(32, viewport_size.y - 139), Vector2(68, 58))
-	_add_mobile_button(root, "▶", "move_right", Vector2(176, viewport_size.y - 139), Vector2(68, 58))
-	var right_x := viewport_size.x - 328.0
-	_add_mobile_button(root, "CAB E", "cabin_right", Vector2(right_x + 72, viewport_size.y - 202), Vector2(68, 58))
-	_add_mobile_button(root, "CAB D", "cabin_left", Vector2(right_x + 144, viewport_size.y - 202), Vector2(68, 58))
-	_add_mobile_button(root, "LANÇA +", "boom_up", Vector2(right_x, viewport_size.y - 139), Vector2(76, 58))
-	_add_mobile_button(root, "LANÇA -", "boom_down", Vector2(right_x + 80, viewport_size.y - 139), Vector2(76, 58))
-	_add_mobile_button(root, "BRAÇO +", "arm_up", Vector2(right_x + 160, viewport_size.y - 139), Vector2(76, 58))
-	_add_mobile_button(root, "BRAÇO -", "arm_down", Vector2(right_x + 240, viewport_size.y - 139), Vector2(76, 58))
-	_add_mobile_button(root, "FECHAR", "bucket_curl", Vector2(right_x + 48, viewport_size.y - 76), Vector2(86, 58))
-	_add_mobile_button(root, "ABRIR", "bucket_dump", Vector2(right_x + 142, viewport_size.y - 76), Vector2(86, 58))
-	_add_mobile_button(root, "CAVAR", "dig_ground", Vector2(right_x, viewport_size.y - 76), Vector2(86, 58))
-	_add_mobile_button(root, "ENTREGAR", "unload_soil", Vector2(right_x + 94, viewport_size.y - 76), Vector2(96, 58))
-	_add_mobile_button(root, "CAM ◀", "camera_left", Vector2(right_x + 240, viewport_size.y - 76), Vector2(76, 58))
-	_add_mobile_button(root, "CAM ▶", "camera_right", Vector2(right_x + 240, viewport_size.y - 202), Vector2(76, 58))
+	_add_mobile_button(root, "▲", "move_forward", Vector2(92, viewport_size.y - 174), Vector2(58, 50))
+	_add_mobile_button(root, "▼", "move_back", Vector2(92, viewport_size.y - 62), Vector2(58, 50))
+	_add_mobile_button(root, "◀", "move_left", Vector2(28, viewport_size.y - 118), Vector2(58, 50))
+	_add_mobile_button(root, "▶", "move_right", Vector2(156, viewport_size.y - 118), Vector2(58, 50))
+	var right_x := viewport_size.x - 320.0
+	var button_w := 76.0
+	var button_h := 48.0
+	var gap_x := 4.0
+	var start_y := viewport_size.y - 214.0
+	var controls := [
+		["CAB E", "cabin_right"], ["CAB D", "cabin_left"], ["CAM ◀", "camera_left"], ["CAM ▶", "camera_right"],
+		["LANÇA +", "boom_up"], ["LANÇA -", "boom_down"], ["BRAÇO +", "arm_up"], ["BRAÇO -", "arm_down"],
+		["FECHAR", "bucket_curl"], ["ABRIR", "bucket_dump"], ["CAVAR", "dig_ground"], ["ENTREGAR", "unload_soil"],
+		["ZOOM +", "camera_zoom_in"], ["ZOOM -", "camera_zoom_out"]
+	]
+	for i in range(controls.size()):
+		var row_index := int(i / 4)
+		var column_index := i % 4
+		var button_pos := Vector2(right_x + column_index * (button_w + gap_x), start_y + row_index * 52.0)
+		_add_mobile_button(root, controls[i][0], controls[i][1], button_pos, Vector2(button_w, button_h))
 	add_child(layer)
 
 func _add_mobile_button(parent: Control, caption: String, action_name: String, button_position: Vector2, button_size: Vector2) -> void:
@@ -476,8 +505,19 @@ func _add_mobile_button(parent: Control, caption: String, action_name: String, b
 	button.size = button_size
 	button.focus_mode = Control.FOCUS_NONE
 	button.mouse_filter = Control.MOUSE_FILTER_STOP
-	button.add_theme_font_size_override("font_size", 13)
-	button.modulate = Color(1, 1, 1, 0.88)
+	button.add_theme_font_size_override("font_size", 12)
+	button.add_theme_color_override("font_color", Color(0.96, 0.97, 0.94))
+	var normal_style := StyleBoxFlat.new()
+	normal_style.bg_color = Color(0.10, 0.14, 0.13, 0.92)
+	normal_style.border_color = Color(0.75, 0.58, 0.18, 0.95)
+	normal_style.set_border_width_all(1)
+	normal_style.set_corner_radius_all(8)
+	button.add_theme_stylebox_override("normal", normal_style)
+	var pressed_style := StyleBoxFlat.new()
+	pressed_style.bg_color = Color(0.42, 0.29, 0.08, 0.98)
+	pressed_style.set_corner_radius_all(8)
+	button.add_theme_stylebox_override("pressed", pressed_style)
+	button.modulate = Color(1, 1, 1, 0.98)
 	button.button_down.connect(func(): Input.action_press(action_name))
 	button.button_up.connect(func(): Input.action_release(action_name))
 	parent.add_child(button)
@@ -487,9 +527,11 @@ func _create_site_props() -> void:
 	var road_a := _make_box("MainServiceRoad", Vector3(240, 0.07, 8), road_material)
 	road_a.position = Vector3(0, 0.025, -22)
 	add_child(road_a)
+	_add_static_box_collider("MainServiceRoadCollision", Vector3(240, 0.07, 8), Vector3(0, 0.025, -22))
 	var road_b := _make_box("CrossServiceRoad", Vector3(8, 0.07, 240), road_material)
 	road_b.position = Vector3(21, 0.026, 0)
 	add_child(road_b)
+	_add_static_box_collider("CrossServiceRoadCollision", Vector3(8, 0.07, 240), Vector3(21, 0.026, 0))
 	for i in range(-14, 15):
 		var stripe := _make_box("RoadCenterStripe", Vector3(2.0, 0.025, 0.16), Color(0.82, 0.76, 0.48))
 		stripe.position = Vector3(float(i) * 4.0, 0.075, -22)
@@ -498,6 +540,7 @@ func _create_site_props() -> void:
 		var barrier := _make_box("ConcreteSafetyBarrier", Vector3(2.0, 0.8, 0.55), Color(0.66, 0.65, 0.59))
 		barrier.position = Vector3(-18.0 + i * 4.5, 0.42, -16.0)
 		add_child(barrier)
+		_add_static_box_collider("SafetyBarrierCollision", Vector3(2.0, 0.8, 0.55), barrier.position)
 	for i in range(12):
 		var mound := MeshInstance3D.new()
 		mound.name = "EarthMound"
@@ -513,6 +556,17 @@ func _create_site_props() -> void:
 		mound.scale = Vector3(1.5, 0.55, 1.0)
 		add_child(mound)
 
+
+func _add_static_box_collider(collider_name: String, dimensions: Vector3, world_position: Vector3) -> void:
+	var body := StaticBody3D.new()
+	body.name = collider_name
+	body.position = world_position
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = dimensions
+	collision.shape = shape
+	body.add_child(collision)
+	add_child(body)
 
 func _animate_machinery(delta: float, input_dir: Vector2) -> void:
 	animation_clock += delta
@@ -541,6 +595,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		vehicle.velocity.y = 0.0
 	vehicle.move_and_slide()
+	_recover_vehicle_if_fallen()
 	_animate_machinery(delta, input_dir)
 	_dig_terrain(delta)
 	if Input.is_action_just_pressed("unload_soil"):
