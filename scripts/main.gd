@@ -17,6 +17,7 @@ func _ready() -> void:
 	_setup_input()
 	_create_environment()
 	_create_ground()
+	_create_asset_yard()
 	_create_vehicle()
 	_create_camera()
 	_create_hud()
@@ -310,3 +311,36 @@ func _physics_process(delta: float) -> void:
 		bucket_pivot.rotate_x(hydraulic_speed * delta)
 	if Input.is_action_pressed("bucket_dump"):
 		bucket_pivot.rotate_x(-hydraulic_speed * delta)
+
+
+func _create_asset_yard() -> void:
+	# Modelos GLB CC0 baixados no workflow antes da importação do Godot.
+	var yard := Node3D.new()
+	yard.name = "MintHeavyMachineryYard"
+	add_child(yard)
+
+	var machines: Array[Dictionary] = [
+		{"path": "res://assets/mint_machinery/yellow-excavator.glb", "position": Vector3(-8.0, 0.0, -10.0), "scale": 2.0, "rotation": 0.0},
+		{"path": "res://assets/mint_machinery/bulldozer.glb", "position": Vector3(-3.0, 0.0, -13.0), "scale": 1.8, "rotation": 0.35},
+		{"path": "res://assets/mint_machinery/dump-truck.glb", "position": Vector3(3.0, 0.0, -13.0), "scale": 1.8, "rotation": -0.25},
+		{"path": "res://assets/mint_machinery/wheel-loader.glb", "position": Vector3(9.0, 0.0, -10.0), "scale": 1.9, "rotation": -0.55},
+		{"path": "res://assets/mint_machinery/backhoe-loader.glb", "position": Vector3(-12.0, 0.0, -3.0), "scale": 1.8, "rotation": 0.9},
+		{"path": "res://assets/mint_machinery/bucket-wheel-excavator.glb", "position": Vector3(12.0, 0.0, -3.0), "scale": 1.4, "rotation": -0.8},
+		{"path": "res://assets/mint_machinery/concrete-mixer-truck.glb", "position": Vector3(-7.0, 0.0, 5.0), "scale": 1.8, "rotation": 2.4},
+		{"path": "res://assets/mint_machinery/crawler-crane.glb", "position": Vector3(7.0, 0.0, 5.0), "scale": 1.5, "rotation": -2.4}
+	]
+
+	for item in machines:
+		var model_path: String = item["path"]
+		var packed_model := load(model_path) as PackedScene
+		if packed_model == null:
+			push_warning("Modelo 3D não encontrado: " + model_path)
+			continue
+		var model := packed_model.instantiate() as Node3D
+		if model == null:
+			push_warning("Não foi possível instanciar: " + model_path)
+			continue
+		model.position = item["position"]
+		model.scale = Vector3.ONE * float(item["scale"])
+		model.rotation.y = float(item["rotation"])
+		yard.add_child(model)
