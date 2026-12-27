@@ -16,6 +16,15 @@ var camera_pivot: Node3D
 var follow_camera: Camera3D
 var camera_orbit_speed := 1.35
 var camera_zoom_speed := 5.0
+var terrain_body: StaticBody3D
+var terrain_surface: MeshInstance3D
+var terrain_collision: CollisionShape3D
+var terrain_heights := PackedFloat32Array()
+var terrain_resolution := 49
+var terrain_step := WORLD_SIZE / 48.0
+var terrain_rebuild_timer := 0.0
+var excavated_soil := 0.0
+var soil_label: Label
 var camera_min_distance := 6.0
 var camera_max_distance := 18.0
 
@@ -35,7 +44,7 @@ func _configure_mobile_actions() -> void:
 		"move_left", "move_right", "move_forward", "move_back",
 		"cabin_left", "cabin_right", "boom_up", "boom_down",
 		"arm_up", "arm_down", "bucket_curl", "bucket_dump",
-		"camera_left", "camera_right", "camera_zoom_in", "camera_zoom_out"
+		"camera_left", "camera_right", "camera_zoom_in", "camera_zoom_out", "dig_ground"
 	]
 	for action_name in mobile_actions:
 		if not InputMap.has_action(action_name):
@@ -59,22 +68,36 @@ func _create_environment() -> void:
 	add_child(world_env)
 
 func _create_ground() -> void:
-	# Terreno procedural em malha: relevo suave nas bordas e platô de trabalho central.
-	var terrain := StaticBody3D.new()
-	terrain.name = "ProceduralConstructionTerrain"
+	terrain_body = StaticBody3D.new()
+	terrain_body.name = "DeformableConstructionTerrain"
+	terrain_surface = MeshInstance3D.new()
+	terrain_surface.name = "DiggableReliefSurface"
+	var material := StandardMaterial3D.new()
+	material.albedo_color = GROUND_COLOR
+	material.roughness = 1.0
+	terrain_surface.material_override = material
+	terrain_body.add_child(terrain_surface)
+	terrain_collision = CollisionShape3D.new()
+	terrain_collision.name = "DeformableTerrainCollision"
+	terrain_body.add_child(terrain_collision)
+	terrain_heights.resize(terrain_resolution * terrain_resolution)
+	for z in range(terrain_resolution):
+		for x in range(terrain_resolution):
+			var world_x := -WORLD_SIZE * 0.5 + float(x) * terrain_step
+			var world_z := -WORLD_SIZE * 0.5 + float(z) * terrain_step
+			terrain_heights[z * terrain_resolution + x] = _terrain_height(world_x, world_z)
+	add_child(terrain_body)
+	_rebuild_terrain_mesh()
+
+func _rebuild_terrain_mesh() -> void:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var resolution := 49
-	var step_size := WORLD_SIZE / float(resolution - 1)
-	for z in range(resolution - 1):
-		for x in range(resolution - 1):
-			var x0 := -WORLD_SIZE * 0.5 + float(x) * step_size
-			var z0 := -WORLD_SIZE * 0.5 + float(z) * step_size
-			var p00 := Vector3(x0, _terrain_height(x0, z0), z0)
-			var p10 := Vector3(x0 + step_size, _terrain_height(x0 + step_size, z0), z0)
-			var p01 := Vector3(x0, _terrain_height(x0, z0 + step_size), z0 + step_size)
-			var p11 := Vector3(x0 + step_size, _terrain_height(x0 + step_size, z0 + step_size), z0 + step_size)
-			# Ordem dos vértices voltada para cima.
+	for z in range(terrain_resolution - 1):
+		for x in range(terrain_resolution - 1):
+			var p00 := _terrain_vertex(x, z)
+			var p10 := _terrain_vertex(x + 1, z)
+			var p01 := _terrain_vertex(x, z + 1)
+			var p11 := _terrain_vertex(x + 1, z + 1)
 			surface.add_vertex(p00)
 			surface.add_vertex(p01)
 			surface.add_vertex(p10)
@@ -82,22 +105,50 @@ func _create_ground() -> void:
 			surface.add_vertex(p01)
 			surface.add_vertex(p11)
 	surface.generate_normals()
-	var terrain_mesh := surface.commit()
-	var mesh_instance := MeshInstance3D.new()
-	mesh_instance.name = "ReliefSurface"
-	mesh_instance.mesh = terrain_mesh
-	var material := StandardMaterial3D.new()
-	material.albedo_color = GROUND_COLOR
-	material.roughness = 1.0
-	material.vertex_color_use_as_albedo = false
-	mesh_instance.material_override = material
-	mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	terrain.add_child(mesh_instance)
-	var collision := CollisionShape3D.new()
-	collision.name = "TerrainCollision"
-	collision.shape = terrain_mesh.create_trimesh_shape()
-	terrain.add_child(collision)
-	add_child(terrain)
+	var generated_mesh := surface.commit()
+	terrain_surface.mesh = generated_mesh
+	terrain_collision.shape = generated_mesh.create_trimesh_shape()
+
+func _terrain_vertex(x: int, z: int) -> Vector3:
+	var world_x := -WORLD_SIZE * 0.5 + float(x) * terrain_step
+	var world_z := -WORLD_SIZE * 0.5 + float(z) * terrain_step
+	return Vector3(world_x, terrain_heights[z * terrain_resolution + x], world_z)
+
+func _dig_terrain(delta: float) -> void:
+	terrain_rebuild_timer -= delta
+	if terrain_rebuild_timer > 0.0 or not Input.is_action_pressed("dig_ground"):
+		return
+	# A caçamba precisa estar próxima do solo para remover material.
+	var bucket_tip := bucket_pivot.to_global(Vector3(0.0, -0.38, -0.62))
+	var local_tip := terrain_body.to_local(bucket_tip)
+	if abs(local_tip.x) > WORLD_SIZE * 0.5 - 2.0 or abs(local_tip.z) > WORLD_SIZE * 0.5 - 2.0:
+		return
+	var grid_x := int(round((local_tip.x + WORLD_SIZE * 0.5) / terrain_step))
+	var grid_z := int(round((local_tip.z + WORLD_SIZE * 0.5) / terrain_step))
+	grid_x = clampi(grid_x, 1, terrain_resolution - 2)
+	grid_z = clampi(grid_z, 1, terrain_resolution - 2)
+	var center_index := grid_z * terrain_resolution + grid_x
+	var ground_y: float = terrain_heights[center_index]
+	if local_tip.y > ground_y + 1.35 or local_tip.y < ground_y - 1.2:
+		return
+	var removed := 0.0
+	for z in range(maxi(0, grid_z - 2), mini(terrain_resolution, grid_z + 3)):
+		for x in range(maxi(0, grid_x - 2), mini(terrain_resolution, grid_x + 3)):
+			var distance := Vector2(float(x - grid_x), float(z - grid_z)).length()
+			if distance > 2.25:
+				continue
+			var index := z * terrain_resolution + x
+			var amount := 0.12 * (1.0 - distance / 2.5)
+			var old_height: float = terrain_heights[index]
+			terrain_heights[index] = maxf(-2.5, old_height - amount)
+			removed += old_height - terrain_heights[index]
+	if removed > 0.001:
+		excavated_soil += removed
+		if soil_label != null:
+			soil_label.text = "TERRA ESCAVADA: %.1f m³" % excavated_soil
+		_rebuild_terrain_mesh()
+		terrain_rebuild_timer = 0.22
+
 
 func _terrain_height(x: float, z: float) -> float:
 	var distance_from_worksite := Vector2(x, z).length()
@@ -307,6 +358,11 @@ func _create_hud() -> void:
 	label.add_theme_font_size_override("font_size", 14)
 	panel.add_child(label)
 	root.add_child(panel)
+	soil_label = Label.new()
+	soil_label.text = "TERRA ESCAVADA: 0.0 m³"
+	soil_label.position = Vector2(18, 150)
+	soil_label.add_theme_font_size_override("font_size", 18)
+	root.add_child(soil_label)
 	var viewport_size := get_viewport().get_visible_rect().size
 	_add_mobile_button(root, "▲", "move_forward", Vector2(104, viewport_size.y - 202), Vector2(68, 58))
 	_add_mobile_button(root, "▼", "move_back", Vector2(104, viewport_size.y - 76), Vector2(68, 58))
@@ -321,6 +377,7 @@ func _create_hud() -> void:
 	_add_mobile_button(root, "BRAÇO -", "arm_down", Vector2(right_x + 240, viewport_size.y - 139), Vector2(76, 58))
 	_add_mobile_button(root, "FECHAR", "bucket_curl", Vector2(right_x + 48, viewport_size.y - 76), Vector2(86, 58))
 	_add_mobile_button(root, "ABRIR", "bucket_dump", Vector2(right_x + 142, viewport_size.y - 76), Vector2(86, 58))
+	_add_mobile_button(root, "CAVAR", "dig_ground", Vector2(right_x, viewport_size.y - 76), Vector2(86, 58))
 	_add_mobile_button(root, "CAM ◀", "camera_left", Vector2(right_x + 240, viewport_size.y - 76), Vector2(76, 58))
 	_add_mobile_button(root, "CAM ▶", "camera_right", Vector2(right_x + 240, viewport_size.y - 202), Vector2(76, 58))
 	add_child(layer)
@@ -384,6 +441,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		vehicle.velocity.y = 0.0
 	vehicle.move_and_slide()
+	_dig_terrain(delta)
 
 	if Input.is_action_pressed("cabin_left"):
 		cabin.rotate_y(cabin_speed * delta)
