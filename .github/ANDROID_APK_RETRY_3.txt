@@ -1,0 +1,1 @@
+Retry Android APK after removing invalid SDK overrides from non-Gradle export preset.
