@@ -29,6 +29,8 @@ var delivered_soil := 0.0
 var bucket_capacity := 6.0
 var soil_label: Label
 var bucket_soil_visual: MeshInstance3D
+var boom_rod: MeshInstance3D
+var arm_rod: MeshInstance3D
 var delivered_pile: MeshInstance3D
 var unload_in_progress := false
 var camera_min_distance := 6.0
@@ -178,11 +180,36 @@ func _try_unload_soil() -> void:
 	unload_tween.tween_property(bucket_pivot, "rotation:x", bucket_pivot.rotation.x, 0.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 func _finish_unload_soil() -> void:
-	delivered_soil += bucket_load
+	var delivered_now := bucket_load
+	_animate_soil_fall()
+	delivered_soil += delivered_now
 	bucket_load = 0.0
 	unload_in_progress = false
 	_refresh_soil_visuals()
 	_update_soil_hud()
+
+func _animate_soil_fall() -> void:
+	# Pequenos torrões acompanham visualmente a descarga da caçamba até a pilha.
+	var start_position := bucket_pivot.to_global(Vector3(0.0, -0.28, -0.48))
+	for i in range(10):
+		var clump := MeshInstance3D.new()
+		clump.name = "FallingSoilClump"
+		var soil_mesh := SphereMesh.new()
+		soil_mesh.radius = 0.11 + float(i % 3) * 0.025
+		soil_mesh.height = soil_mesh.radius * 1.6
+		clump.mesh = soil_mesh
+		var soil_material := StandardMaterial3D.new()
+		soil_material.albedo_color = Color(0.30, 0.19, 0.10)
+		soil_material.roughness = 1.0
+		clump.material_override = soil_material
+		add_child(clump)
+		clump.global_position = start_position + Vector3(sin(float(i) * 2.1) * 0.18, 0.0, cos(float(i) * 1.7) * 0.16)
+		clump.scale = Vector3.ONE * 0.8
+		var landing := Vector3(3.0 + sin(float(i) * 1.9) * 0.65, 0.25, -10.0 + cos(float(i) * 1.4) * 0.55)
+		var fall_tween := create_tween()
+		fall_tween.tween_property(clump, "global_position", landing, 0.55 + float(i % 4) * 0.07).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		fall_tween.parallel().tween_property(clump, "scale", Vector3.ZERO, 0.62 + float(i % 4) * 0.07)
+		fall_tween.tween_callback(clump.queue_free)
 
 func _refresh_soil_visuals() -> void:
 	if bucket_soil_visual != null:
@@ -299,7 +326,7 @@ func _create_vehicle() -> void:
 	boom_piston.position = Vector3(0.36, -0.12, -0.72)
 	boom_piston.rotation.x = PI / 2.0
 	boom_pivot.add_child(boom_piston)
-	var boom_rod := _make_cylinder("BoomChromeRod", 0.045, 0.85, Color(0.76, 0.78, 0.76))
+	boom_rod = _make_cylinder("BoomChromeRod", 0.045, 0.85, Color(0.76, 0.78, 0.76))
 	boom_rod.position = Vector3(0.36, -0.12, -1.3)
 	boom_rod.rotation.x = PI / 2.0
 	boom_pivot.add_child(boom_rod)
@@ -315,7 +342,7 @@ func _create_vehicle() -> void:
 	arm_piston.position = Vector3(-0.27, 0.13, -0.75)
 	arm_piston.rotation.x = PI / 2.0
 	arm_pivot.add_child(arm_piston)
-	var arm_rod := _make_cylinder("ArmChromeRod", 0.04, 0.68, Color(0.76, 0.78, 0.76))
+	arm_rod = _make_cylinder("ArmChromeRod", 0.04, 0.68, Color(0.76, 0.78, 0.76))
 	arm_rod.position = Vector3(-0.27, 0.13, -1.17)
 	arm_rod.rotation.x = PI / 2.0
 	arm_pivot.add_child(arm_rod)
@@ -511,6 +538,15 @@ func _physics_process(delta: float) -> void:
 		arm_pivot.rotate_x(hydraulic_speed * delta)
 	if Input.is_action_pressed("arm_down"):
 		arm_pivot.rotate_x(-hydraulic_speed * delta)
+	# Extensão visual dos cromados acompanha os movimentos dos braços hidráulicos.
+	if boom_rod != null:
+		var boom_extension := clampf(0.9 + sin(boom_pivot.rotation.x) * 0.22, 0.68, 1.12)
+		boom_rod.scale.y = boom_extension
+		boom_rod.position.y = -0.12 - (boom_extension - 0.9) * 0.22
+	if arm_rod != null:
+		var arm_extension := clampf(0.9 + sin(arm_pivot.rotation.x) * 0.24, 0.65, 1.15)
+		arm_rod.scale.y = arm_extension
+		arm_rod.position.y = 0.13 - (arm_extension - 0.9) * 0.18
 	if Input.is_action_pressed("bucket_curl"):
 		bucket_pivot.rotate_x(hydraulic_speed * delta)
 	if Input.is_action_pressed("bucket_dump"):
