@@ -1,0 +1,1 @@
+Second retry after adding Godot Android SDK paths, debug keystore and complete Android preset options.
