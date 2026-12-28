@@ -78,6 +78,11 @@ func _run_physics_smoke_test() -> void:
 		push_error("SMOKE_TEST_FAIL: excavator lost ground contact while driving")
 		quit(1)
 		return
+	var dozer := scene.get_node_or_null("PlayableBulldozer") as CharacterBody3D
+	if dozer == null or dozer.get_node_or_null("DozerBladePivot") == null:
+		push_error("SMOKE_TEST_FAIL: playable bulldozer or articulated blade missing")
+		quit(1)
+		return
 	var truck := scene.get_node_or_null("PlayableDumpTruck") as CharacterBody3D
 	if truck == null or truck.get_node_or_null("DumpBedPivot") == null:
 		push_error("SMOKE_TEST_FAIL: playable dump truck or articulated bed missing")
@@ -117,6 +122,29 @@ func _run_physics_smoke_test() -> void:
 		quit(1)
 		return
 	scene.call("_switch_active_vehicle")
+	if scene.get("vehicle") != dozer:
+		push_error("SMOKE_TEST_FAIL: vehicle switching did not activate bulldozer")
+		quit(1)
+		return
+	var blade_start := float(scene.get("dozer_blade_angle"))
+	Input.action_press("dozer_blade_lower")
+	for frame in range(30):
+		await physics_frame
+	Input.action_release("dozer_blade_lower")
+	if float(scene.get("dozer_blade_angle")) >= blade_start:
+		push_error("SMOKE_TEST_FAIL: bulldozer blade did not lower")
+		quit(1)
+		return
+	var dozer_start: Vector3 = dozer.global_position
+	Input.action_press("move_forward")
+	for frame in range(24):
+		await physics_frame
+	Input.action_release("move_forward")
+	if dozer.global_position.distance_to(dozer_start) < 0.15 or not dozer.is_on_floor():
+		push_error("SMOKE_TEST_FAIL: bulldozer did not drive safely")
+		quit(1)
+		return
+	scene.call("_switch_active_vehicle")
 	if scene.get("vehicle") != machine:
 		push_error("SMOKE_TEST_FAIL: vehicle switching did not return to excavator")
 		quit(1)
@@ -139,5 +167,5 @@ func _run_physics_smoke_test() -> void:
 		push_error("SMOKE_TEST_FAIL: truck did not deliver transported soil")
 		quit(1)
 		return
-	print("SMOKE_TEST_PASS: terrain, excavator, engine lockout, headlights, vehicle switching, truck loading and soil delivery verified at y=", machine.global_position.y)
+	print("SMOKE_TEST_PASS: terrain, excavator, engine lockout, headlights, three vehicle switching, bulldozer blade and drive, truck loading and soil delivery verified at y=", machine.global_position.y)
 	quit(0)
