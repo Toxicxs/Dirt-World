@@ -1323,7 +1323,7 @@ func _show_main_menu() -> void:
 	_add_menu_button("MAPAS", Callable(self, "_show_map_menu"))
 	_add_menu_button("CONFIGURAÇÕES", Callable(self, "_show_settings_menu"))
 	var footer := Label.new()
-	footer.text = "ANDROID 0.9.28  •  ACESSO ANTECIPADO"
+	footer.text = "ANDROID 0.9.29  •  ACESSO ANTECIPADO"
 	footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	footer.add_theme_font_size_override("font_size", 11)
 	footer.add_theme_color_override("font_color", Color(0.58, 0.65, 0.59))
@@ -2390,6 +2390,18 @@ func _switch_active_vehicle() -> void:
 	_update_engine_audio()
 
 
+func _normalize_empty_model_root(model_root: Node3D) -> Node3D:
+	if not (model_root is MeshInstance3D) or (model_root as MeshInstance3D).mesh != null:
+		return model_root
+	var wrapper := Node3D.new()
+	wrapper.name = model_root.name
+	wrapper.transform = model_root.transform
+	for child in model_root.get_children():
+		model_root.remove_child(child)
+		wrapper.add_child(child)
+	model_root.free()
+	return wrapper
+
 func _clean_empty_model_mesh_nodes(model_root: Node3D) -> bool:
 	if model_root is MeshInstance3D and (model_root as MeshInstance3D).mesh == null:
 		return false
@@ -2398,10 +2410,18 @@ func _clean_empty_model_mesh_nodes(model_root: Node3D) -> bool:
 		var mesh_instance := mesh_node as MeshInstance3D
 		if mesh_instance.mesh != null:
 			continue
-		if mesh_instance.get_child_count() == 0:
-			mesh_instance.free()
-		else:
-			mesh_instance.visible = false
+		var parent_node := mesh_instance.get_parent()
+		if parent_node == null:
+			continue
+		for child in mesh_instance.get_children():
+			var preserved_transform := Transform3D.IDENTITY
+			if child is Node3D:
+				preserved_transform = mesh_instance.transform * (child as Node3D).transform
+			mesh_instance.remove_child(child)
+			parent_node.add_child(child)
+			if child is Node3D:
+				(child as Node3D).transform = preserved_transform
+		mesh_instance.free()
 	return true
 
 func _attach_playable_model(target: CharacterBody3D, model_path: String, target_length: float, hide_procedural_parts: Array) -> void:
@@ -2413,7 +2433,7 @@ func _attach_playable_model(target: CharacterBody3D, model_path: String, target_
 	if packed == null:
 		push_warning("Não foi possível carregar modelo jogável: " + model_path)
 		return
-	var imported_scene := packed.instantiate() as Node3D
+	var imported_scene := _normalize_empty_model_root(packed.instantiate() as Node3D)
 	if imported_scene == null:
 		push_warning("Modelo jogável não é Node3D: " + model_path)
 		return
@@ -2592,7 +2612,7 @@ func _create_asset_yard() -> void:
 		if packed_model == null:
 			push_warning("Modelo 3D não encontrado: " + model_path)
 			continue
-		var model := packed_model.instantiate() as Node3D
+		var model := _normalize_empty_model_root(packed_model.instantiate() as Node3D)
 		if model == null:
 			push_warning("Não foi possível instanciar: " + model_path)
 			continue
