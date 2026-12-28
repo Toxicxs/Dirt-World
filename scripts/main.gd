@@ -124,6 +124,8 @@ var worker_left_leg_pivot: Node3D
 var worker_right_leg_pivot: Node3D
 var dust_cooldown := 0.0
 var dust_material: StandardMaterial3D
+var save_status_label: Label
+const SAVE_FILE_PATH := "user://dirt_world_save.json"
 const WORKER_VEHICLE_INTERACTION_DISTANCE := 4.5
 const MISSION_TARGETS := [6.0, 18.0, 36.0]
 const MISSION_NAMES := ["Limpeza do terreno", "Abertura da vala", "Preparação da fundação"]
@@ -152,7 +154,7 @@ func _configure_mobile_actions() -> void:
 		"move_left", "move_right", "move_forward", "move_back",
 		"cabin_left", "cabin_right", "boom_up", "boom_down",
 		"arm_up", "arm_down", "bucket_curl", "bucket_dump",
-		"camera_left", "camera_right", "camera_zoom_in", "camera_zoom_out", "dig_ground", "unload_soil", "switch_vehicle", "truck_bed_up", "truck_bed_down", "toggle_engine", "toggle_lights", "dozer_blade_lower", "dozer_blade_raise", "dozer_grade", "loader_arm_up", "loader_arm_down", "loader_bucket_curl", "loader_bucket_dump", "loader_scoop", "toggle_on_foot", "mine_azurite"
+		"camera_left", "camera_right", "camera_zoom_in", "camera_zoom_out", "dig_ground", "unload_soil", "switch_vehicle", "truck_bed_up", "truck_bed_down", "toggle_engine", "toggle_lights", "dozer_blade_lower", "dozer_blade_raise", "dozer_grade", "loader_arm_up", "loader_arm_down", "loader_bucket_curl", "loader_bucket_dump", "loader_scoop", "toggle_on_foot", "mine_azurite", "save_game", "load_game"
 	]
 	for action_name in mobile_actions:
 		if not InputMap.has_action(action_name):
@@ -172,6 +174,9 @@ func _create_environment() -> void:
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = Color(0.62, 0.69, 0.78)
 	environment.ambient_light_energy = 0.55
+	environment.fog_enabled = true
+	environment.fog_light_color = Color(0.63, 0.68, 0.70)
+	environment.fog_density = 0.0018
 	world_env.environment = environment
 	add_child(world_env)
 
@@ -224,7 +229,11 @@ func _rebuild_terrain_mesh() -> void:
 func _add_colored_terrain_vertex(surface: SurfaceTool, point: Vector3) -> void:
 	var variation := sin(point.x * 0.19) * cos(point.z * 0.16) * 0.035
 	var height_tint := clampf((point.y + 1.5) * 0.025, -0.04, 0.06)
-	var color := Color(0.34 + variation + height_tint, 0.37 + variation * 0.7 + height_tint, 0.25 + variation * 0.35, 1.0)
+	var surface_soil := Color(0.40, 0.32, 0.21)
+	var deep_strata := Color(0.24, 0.19, 0.15)
+	var strata_blend := smoothstep(0.15, 1.0, clampf((-point.y - 0.25) / 2.1, 0.0, 1.0))
+	var layered_color := surface_soil.lerp(deep_strata, strata_blend)
+	var color := Color(layered_color.r + variation + height_tint, layered_color.g + variation * 0.7 + height_tint, layered_color.b + variation * 0.35 + height_tint * 0.4, 1.0)
 	surface.set_color(color)
 	surface.add_vertex(point)
 
@@ -1348,9 +1357,16 @@ func _create_hud() -> void:
 	vehicle_status_label.add_theme_color_override("font_color", Color(0.9, 0.94, 0.82))
 	root.add_child(vehicle_status_label)
 	_update_vehicle_status()
+	save_status_label = Label.new()
+	save_status_label.position = Vector2(18, 306)
+	save_status_label.add_theme_font_size_override("font_size", 12)
+	save_status_label.add_theme_color_override("font_color", Color(0.78, 0.9, 0.78))
+	root.add_child(save_status_label)
 	var viewport_size := get_viewport().get_visible_rect().size
 	_add_mobile_button(root, "MOTOR", "toggle_engine", Vector2(16.0, 18.0), Vector2(88.0, 42.0))
 	_add_mobile_button(root, "FARÓIS", "toggle_lights", Vector2(110.0, 18.0), Vector2(88.0, 42.0))
+	_add_mobile_button(root, "SALVAR", "save_game", Vector2(viewport_size.x - 194.0, 18.0), Vector2(84.0, 42.0))
+	_add_mobile_button(root, "CARREGAR", "load_game", Vector2(viewport_size.x - 104.0, 18.0), Vector2(92.0, 42.0))
 	_add_mobile_button(root, "TROCAR", "switch_vehicle", Vector2(viewport_size.x * 0.5 - 48.0, 18.0), Vector2(96.0, 42.0))
 	_add_mobile_button(root, "A PÉ / MÁQUINA", "toggle_on_foot", Vector2(viewport_size.x * 0.5 - 66.0, 66.0), Vector2(132.0, 42.0))
 	_add_mobile_button(root, "BASCULAR +", "truck_bed_up", Vector2(viewport_size.x - 118.0, viewport_size.y - 252.0), Vector2(106.0, 42.0))
@@ -1694,6 +1710,10 @@ func _physics_process(delta: float) -> void:
 		_toggle_engine()
 	if Input.is_action_just_pressed("toggle_lights"):
 		_toggle_work_lights()
+	if Input.is_action_just_pressed("save_game"):
+		_save_game()
+	if Input.is_action_just_pressed("load_game"):
+		_load_game()
 	if Input.is_action_just_pressed("switch_vehicle"):
 		_switch_active_vehicle()
 	var input_dir := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
@@ -1817,6 +1837,94 @@ func _physics_process(delta: float) -> void:
 		follow_camera.position.z = min(camera_max_distance, follow_camera.position.z + camera_zoom_speed * delta)
 
 
+
+func _vector3_to_save_array(value: Vector3) -> Array:
+	return [value.x, value.y, value.z]
+
+func _saved_array_to_vector3(value: Variant, fallback: Vector3) -> Vector3:
+	if value is Array and value.size() == 3:
+		return Vector3(float(value[0]), float(value[1]), float(value[2]))
+	return fallback
+
+func _save_game() -> void:
+	var heights: Array = []
+	for height in terrain_heights:
+		heights.append(height)
+	var data := {
+		"save_version": 1,
+		"terrain_heights": heights,
+		"excavator_position": _vector3_to_save_array(excavator_vehicle.global_position),
+		"truck_position": _vector3_to_save_array(dump_truck.global_position),
+		"bulldozer_position": _vector3_to_save_array(bulldozer.global_position),
+		"loader_position": _vector3_to_save_array(wheel_loader.global_position),
+		"active_vehicle": vehicle.name if vehicle != null else "DetailedExcavator",
+		"bucket_load": bucket_load, "loader_load": loader_load, "truck_load": truck_load,
+		"excavator_azurite": excavator_azurite, "truck_azurite": truck_azurite,
+		"delivered_soil": delivered_soil, "azurite_sold": azurite_sold,
+		"mission_money": mission_money, "mission_index": mission_index
+	}
+	var file := FileAccess.open(SAVE_FILE_PATH, FileAccess.WRITE)
+	if file == null:
+		if save_status_label != null:
+			save_status_label.text = "ERRO AO SALVAR: armazenamento indisponível"
+		return
+	file.store_string(JSON.stringify(data))
+	file.close()
+	if save_status_label != null:
+		save_status_label.text = "PROGRESSO SALVO NO DISPOSITIVO"
+
+func _load_game() -> void:
+	if not FileAccess.file_exists(SAVE_FILE_PATH):
+		if save_status_label != null:
+			save_status_label.text = "NENHUM SALVAMENTO ENCONTRADO"
+		return
+	var file := FileAccess.open(SAVE_FILE_PATH, FileAccess.READ)
+	if file == null:
+		if save_status_label != null:
+			save_status_label.text = "ERRO AO LER SALVAMENTO"
+		return
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	file.close()
+	if not parsed is Dictionary or int(parsed.get("save_version", 0)) != 1:
+		if save_status_label != null:
+			save_status_label.text = "ARQUIVO DE SALVAMENTO INVÁLIDO"
+		return
+	var data: Dictionary = parsed
+	var heights: Array = data.get("terrain_heights", [])
+	if heights.size() != terrain_heights.size():
+		if save_status_label != null:
+			save_status_label.text = "SALVAMENTO INCOMPATÍVEL COM ESTE MAPA"
+		return
+	for i in range(terrain_heights.size()):
+		terrain_heights[i] = float(heights[i])
+	_rebuild_terrain_mesh()
+	excavator_vehicle.global_position = _saved_array_to_vector3(data.get("excavator_position"), excavator_vehicle.global_position)
+	dump_truck.global_position = _saved_array_to_vector3(data.get("truck_position"), dump_truck.global_position)
+	bulldozer.global_position = _saved_array_to_vector3(data.get("bulldozer_position"), bulldozer.global_position)
+	wheel_loader.global_position = _saved_array_to_vector3(data.get("loader_position"), wheel_loader.global_position)
+	bucket_load = clampf(float(data.get("bucket_load", 0.0)), 0.0, bucket_capacity)
+	loader_load = clampf(float(data.get("loader_load", 0.0)), 0.0, loader_capacity)
+	truck_load = clampf(float(data.get("truck_load", 0.0)), 0.0, truck_capacity)
+	excavator_azurite = clampf(float(data.get("excavator_azurite", 0.0)), 0.0, excavator_azurite_capacity)
+	truck_azurite = clampf(float(data.get("truck_azurite", 0.0)), 0.0, truck_azurite_capacity)
+	delivered_soil = maxf(0.0, float(data.get("delivered_soil", 0.0)))
+	azurite_sold = maxf(0.0, float(data.get("azurite_sold", 0.0)))
+	mission_money = maxi(0, int(data.get("mission_money", 0)))
+	mission_index = clampi(int(data.get("mission_index", 0)), 0, MISSION_TARGETS.size())
+	var active_name := str(data.get("active_vehicle", "DetailedExcavator"))
+	if active_name == "PlayableDumpTruck":
+		vehicle = dump_truck
+	elif active_name == "PlayableBulldozer":
+		vehicle = bulldozer
+	elif active_name == "PlayableWheelLoader":
+		vehicle = wheel_loader
+	else:
+		vehicle = excavator_vehicle
+	_refresh_soil_visuals()
+	_refresh_azurite_cargo_visuals()
+	_update_soil_hud()
+	if save_status_label != null:
+		save_status_label.text = "PROGRESSO CARREGADO COM SUCESSO"
 
 func _create_worker_player() -> void:
 	worker_player = CharacterBody3D.new()

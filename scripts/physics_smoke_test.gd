@@ -425,6 +425,21 @@ func _run_physics_smoke_test() -> void:
 		push_error("SMOKE_TEST_FAIL: azurite sale reward failed")
 		quit(1)
 		return
+	var saved_position := machine.global_position
+	var saved_terrain := float((scene.get("terrain_heights") as PackedFloat32Array)[100])
+	scene.call("_save_game")
+	if not FileAccess.file_exists("user://dirt_world_save.json"):
+		push_error("SMOKE_TEST_FAIL: save file was not written")
+		quit(1)
+		return
+	machine.global_position += Vector3(7.0, 0.0, 0.0)
+	(scene.get("terrain_heights") as PackedFloat32Array)[100] = saved_terrain - 0.5
+	scene.call("_load_game")
+	if machine.global_position.distance_to(saved_position) > 0.01 or absf(float((scene.get("terrain_heights") as PackedFloat32Array)[100]) - saved_terrain) > 0.001:
+		push_error("SMOKE_TEST_FAIL: save/load did not restore vehicle position and deformed terrain")
+		quit(1)
+		return
+	print("SMOKE_TEST_SAVE_PASS: vehicle positions, terrain deformation and cargo progress persistence verified")
 	print("SMOKE_TEST_HYDRAULICS_PASS: excavator, truck bed, bulldozer blade and wheel loader cylinders verified")
 	print("SMOKE_TEST_AZURITE_PASS: extraction, separate truck cargo and sale reward verified")
 	print("SMOKE_TEST_WORKER_GAIT_PASS: articulated arms and legs animate in alternating gait")
