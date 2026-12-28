@@ -1332,7 +1332,7 @@ func _create_hud() -> void:
 	panel.position = Vector2(16, 16)
 	panel.custom_minimum_size = Vector2(310, 122)
 	var label := Label.new()
-	label.text = "DIRT WORLD  |  ANDROID 0.9.5\nEscavadeira: cave e carregue o caminhão.\nPá-carregadeira: recolha terra e transfira ao caminhão.\nTrator: nivele o terreno; caminhão: transporte."
+	label.text = "DIRT WORLD  |  ANDROID 0.9.15\nEscavadeira: cave e carregue o caminhão.\nPá-carregadeira: recolha terra e transfira ao caminhão.\nTrator: nivele o terreno; caminhão: transporte."
 	label.add_theme_font_size_override("font_size", 14)
 	panel.add_child(label)
 	root.add_child(panel)
@@ -1366,10 +1366,10 @@ func _create_hud() -> void:
 	var viewport_size := get_viewport().get_visible_rect().size
 	_add_mobile_button(root, "MOTOR", "toggle_engine", Vector2(16.0, 18.0), Vector2(88.0, 42.0))
 	_add_mobile_button(root, "FARÓIS", "toggle_lights", Vector2(110.0, 18.0), Vector2(88.0, 42.0))
-	_add_mobile_button(root, "SALVAR", "save_game", Vector2(viewport_size.x - 194.0, 18.0), Vector2(84.0, 42.0))
-	_add_mobile_button(root, "CARREGAR", "load_game", Vector2(viewport_size.x - 104.0, 18.0), Vector2(92.0, 42.0))
-	_add_mobile_button(root, "TROCAR", "switch_vehicle", Vector2(viewport_size.x * 0.5 - 48.0, 18.0), Vector2(96.0, 42.0))
-	_add_mobile_button(root, "A PÉ / MÁQUINA", "toggle_on_foot", Vector2(viewport_size.x * 0.5 - 66.0, 66.0), Vector2(132.0, 42.0))
+	_add_mobile_button(root, "SALVAR", "save_game", Vector2(viewport_size.x - 150.0, 18.0), Vector2(68.0, 42.0))
+	_add_mobile_button(root, "CARREGAR", "load_game", Vector2(viewport_size.x - 78.0, 18.0), Vector2(72.0, 42.0))
+	_add_mobile_button(root, "TROCAR", "switch_vehicle", Vector2(16.0, 66.0), Vector2(88.0, 42.0))
+	_add_mobile_button(root, "A PÉ / MÁQUINA", "toggle_on_foot", Vector2(110.0, 66.0), Vector2(132.0, 42.0))
 	_add_mobile_button(root, "BASCULAR +", "truck_bed_up", Vector2(viewport_size.x - 118.0, viewport_size.y - 252.0), Vector2(106.0, 42.0))
 	_add_mobile_button(root, "BASCULAR -", "truck_bed_down", Vector2(viewport_size.x - 118.0, viewport_size.y - 206.0), Vector2(106.0, 42.0))
 	_add_mobile_button(root, "▲", "move_forward", Vector2(92, viewport_size.y - 174), Vector2(58, 50))
@@ -1702,6 +1702,10 @@ func _toggle_work_lights() -> void:
 func _physics_process(delta: float) -> void:
 	if not game_started or vehicle == null:
 		return
+	if Input.is_action_just_pressed("save_game"):
+		_save_game()
+	if Input.is_action_just_pressed("load_game"):
+		_load_game()
 	if Input.is_action_just_pressed("toggle_on_foot"):
 		_toggle_on_foot()
 	if on_foot:
@@ -1711,10 +1715,6 @@ func _physics_process(delta: float) -> void:
 		_toggle_engine()
 	if Input.is_action_just_pressed("toggle_lights"):
 		_toggle_work_lights()
-	if Input.is_action_just_pressed("save_game"):
-		_save_game()
-	if Input.is_action_just_pressed("load_game"):
-		_load_game()
 	if Input.is_action_just_pressed("switch_vehicle"):
 		_switch_active_vehicle()
 	var input_dir := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
@@ -1839,6 +1839,10 @@ func _physics_process(delta: float) -> void:
 
 
 
+func _notification(what: int) -> void:
+	if (what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED) and game_started and excavator_vehicle != null:
+		_save_game()
+
 func _vector3_to_save_array(value: Vector3) -> Array:
 	return [value.x, value.y, value.z]
 
@@ -1858,6 +1862,8 @@ func _save_game() -> void:
 		"truck_position": _vector3_to_save_array(dump_truck.global_position),
 		"bulldozer_position": _vector3_to_save_array(bulldozer.global_position),
 		"loader_position": _vector3_to_save_array(wheel_loader.global_position),
+		"worker_position": _vector3_to_save_array(worker_player.global_position) if worker_player != null else [2.0, 1.0, 3.0],
+		"on_foot": on_foot,
 		"active_vehicle": vehicle.name if vehicle != null else "DetailedExcavator",
 		"bucket_load": bucket_load, "loader_load": loader_load, "truck_load": truck_load,
 		"excavator_azurite": excavator_azurite, "truck_azurite": truck_azurite,
@@ -1921,6 +1927,11 @@ func _load_game() -> void:
 		vehicle = wheel_loader
 	else:
 		vehicle = excavator_vehicle
+	if worker_player != null:
+		worker_player.global_position = _saved_array_to_vector3(data.get("worker_position"), worker_player.global_position)
+		on_foot = bool(data.get("on_foot", false))
+		worker_player.visible = on_foot
+		_reparent_camera_to(worker_player if on_foot else vehicle)
 	_refresh_soil_visuals()
 	_refresh_azurite_cargo_visuals()
 	_update_soil_hud()
