@@ -57,6 +57,10 @@ var title_overlay: Control
 var menu_content: VBoxContainer
 var selected_start_vehicle := "excavator"
 var target_fps := 60
+var engine_running := true
+var work_lights_enabled := false
+var vehicle_lights: Array[SpotLight3D] = []
+var vehicle_status_label: Label
 var operator_root: Node3D
 var operator_head: MeshInstance3D
 var operator_body: MeshInstance3D
@@ -85,7 +89,7 @@ func _configure_mobile_actions() -> void:
 		"move_left", "move_right", "move_forward", "move_back",
 		"cabin_left", "cabin_right", "boom_up", "boom_down",
 		"arm_up", "arm_down", "bucket_curl", "bucket_dump",
-		"camera_left", "camera_right", "camera_zoom_in", "camera_zoom_out", "dig_ground", "unload_soil", "switch_vehicle", "truck_bed_up", "truck_bed_down"
+		"camera_left", "camera_right", "camera_zoom_in", "camera_zoom_out", "dig_ground", "unload_soil", "switch_vehicle", "truck_bed_up", "truck_bed_down", "toggle_engine", "toggle_lights"
 	]
 	for action_name in mobile_actions:
 		if not InputMap.has_action(action_name):
@@ -297,8 +301,7 @@ func _animate_truck_soil_fall() -> void:
 		clump.global_position = start_position + Vector3(sin(float(i) * 1.9) * 0.5, 0.0, 0.0)
 		var landing := Vector3(3.0 + sin(float(i) * 1.3) * 0.9, 0.2, -10.0 + cos(float(i) * 1.5) * 0.7)
 		var tween := create_tween()
-		tween.tween_property(clump, "global_position", landing, 0.65 + float(i % 4) * 0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		tween.parallel().tween_property(clump, "scale", Vector3.ZERO, 0.7)
+		tween.tween_property(clump, "global_position", landing, 0.65 + float(i % 4) * 0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)		tween.parallel().tween_property(clump, "scale", Vector3.ZERO, 0.7)
 		tween.tween_callback(clump.queue_free)
 
 func _update_mission_progress() -> void:
@@ -512,6 +515,25 @@ func _create_vehicle() -> void:
 	vehicle.add_child(collision)
 	excavator_vehicle = vehicle
 	add_child(vehicle)
+	_create_vehicle_lights(vehicle)
+
+func _create_vehicle_lights(target: Node3D) -> void:
+	for side in [-1.0, 1.0]:
+		var headlight := SpotLight3D.new()
+		headlight.name = "FunctionalHeadlight"
+		headlight.position = Vector3(side * 0.62, 1.42, -1.52)
+		headlight.rotation.x = deg_to_rad(-7.0)
+		headlight.spot_range = 24.0
+		headlight.spot_angle = 38.0
+		headlight.light_energy = 2.2
+		headlight.shadow_enabled = false
+		headlight.visible = work_lights_enabled
+		target.add_child(headlight)
+		vehicle_lights.append(headlight)
+
+func _update_vehicle_status() -> void:
+	if vehicle_status_label != null:
+		vehicle_status_label.text = "MOTOR: %s  |  FARÓIS: %s" % ["LIGADO" if engine_running else "DESLIGADO", "LIGADOS" if work_lights_enabled else "DESLIGADOS"]
 
 func _create_dump_truck() -> void:
 	dump_truck = CharacterBody3D.new()
@@ -569,6 +591,7 @@ func _create_dump_truck() -> void:
 	collision.position.y = 0.05
 	dump_truck.add_child(collision)
 	add_child(dump_truck)
+	_create_vehicle_lights(dump_truck)
 
 func _create_operator_character() -> void:
 	operator_root = Node3D.new()
@@ -597,8 +620,7 @@ func _create_operator_character() -> void:
 	operator_root.add_child(helmet)
 	for side in [-1.0, 1.0]:
 		var arm := _make_box("OperatorArm", Vector3(0.15, 0.48, 0.16), Color(0.88, 0.36, 0.05))
-		arm.position = Vector3(side * 0.31, -0.02, -0.12)
-		arm.rotation.z = side * -0.28
+		arm.position = Vector3(side * 0.31, -0.02, -0.12)		arm.rotation.z = side * -0.28
 		operator_root.add_child(arm)
 		var glove := _make_box("OperatorGlove", Vector3(0.16, 0.13, 0.16), Color(0.12, 0.13, 0.12))
 		glove.position = Vector3(side * 0.37, -0.24, -0.28)
@@ -731,7 +753,7 @@ func _show_main_menu() -> void:
 	_add_menu_button("MAPAS", Callable(self, "_show_map_menu"))
 	_add_menu_button("CONFIGURAÇÕES", Callable(self, "_show_settings_menu"))
 	var footer := Label.new()
-	footer.text = "ANDROID 0.6.0  •  ACESSO ANTECIPADO"
+	footer.text = "ANDROID 0.6.1  •  ACESSO ANTECIPADO"
 	footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	footer.add_theme_font_size_override("font_size", 11)
 	footer.add_theme_color_override("font_color", Color(0.58, 0.65, 0.59))
@@ -817,7 +839,15 @@ func _create_hud() -> void:
 	mission_label.add_theme_color_override("font_color", Color(1.0, 0.86, 0.48))
 	root.add_child(mission_label)
 	_update_soil_hud()
+	vehicle_status_label = Label.new()
+	vehicle_status_label.position = Vector2(18, 244)
+	vehicle_status_label.add_theme_font_size_override("font_size", 13)
+	vehicle_status_label.add_theme_color_override("font_color", Color(0.9, 0.94, 0.82))
+	root.add_child(vehicle_status_label)
+	_update_vehicle_status()
 	var viewport_size := get_viewport().get_visible_rect().size
+	_add_mobile_button(root, "MOTOR", "toggle_engine", Vector2(16.0, 18.0), Vector2(88.0, 42.0))
+	_add_mobile_button(root, "FARÓIS", "toggle_lights", Vector2(110.0, 18.0), Vector2(88.0, 42.0))
 	_add_mobile_button(root, "TROCAR", "switch_vehicle", Vector2(viewport_size.x * 0.5 - 48.0, 18.0), Vector2(96.0, 42.0))
 	_add_mobile_button(root, "BASCULAR +", "truck_bed_up", Vector2(viewport_size.x - 118.0, viewport_size.y - 252.0), Vector2(106.0, 42.0))
 	_add_mobile_button(root, "BASCULAR -", "truck_bed_down", Vector2(viewport_size.x - 118.0, viewport_size.y - 206.0), Vector2(106.0, 42.0))
@@ -897,8 +927,7 @@ func _create_site_props() -> void:
 		mound.mesh = mound_mesh
 		var dirt := StandardMaterial3D.new()
 		dirt.albedo_color = Color(0.32 + float(i % 3) * 0.025, 0.25, 0.16)
-		dirt.roughness = 1.0
-		mound.material_override = dirt
+		dirt.roughness = 1.0		mound.material_override = dirt
 		mound.position = Vector3(-105.0 + float(i) * 19.0, 0.25, 92.0 if i % 2 == 0 else -92.0)
 		mound.scale = Vector3(1.5, 0.55, 1.0)
 		add_child(mound)
@@ -1006,9 +1035,19 @@ func _animate_machinery(delta: float, input_dir: Vector2) -> void:
 func _physics_process(delta: float) -> void:
 	if not game_started or vehicle == null:
 		return
+	if Input.is_action_just_pressed("toggle_engine"):
+		engine_running = not engine_running
+		_update_vehicle_status()
+	if Input.is_action_just_pressed("toggle_lights"):
+		work_lights_enabled = not work_lights_enabled
+		for light in vehicle_lights:
+			light.visible = work_lights_enabled
+		_update_vehicle_status()
 	if Input.is_action_just_pressed("switch_vehicle"):
 		_switch_active_vehicle()
 	var input_dir := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	if not engine_running:
+		input_dir = Vector2.ZERO
 	var forward_input := -input_dir.y
 	var active_speed := move_speed if vehicle == excavator_vehicle else 8.0
 	if vehicle == excavator_vehicle:
@@ -1038,7 +1077,7 @@ func _physics_process(delta: float) -> void:
 	if vehicle == excavator_vehicle:
 		_animate_machinery(delta, input_dir)
 		_dig_terrain(delta)
-		if Input.is_action_just_pressed("unload_soil"):
+		if engine_running and Input.is_action_just_pressed("unload_soil"):
 			_try_unload_soil()
 	else:
 		dust_cooldown = maxf(0.0, dust_cooldown - delta)
@@ -1048,14 +1087,14 @@ func _physics_process(delta: float) -> void:
 			dust_cooldown = 0.32
 		if Input.is_action_just_pressed("unload_soil"):
 			_try_unload_soil()
-		if Input.is_action_pressed("truck_bed_up"):
+		if engine_running and Input.is_action_pressed("truck_bed_up"):
 			dump_bed_angle = minf(dump_bed_angle + delta * 0.55, 0.72)
-		if Input.is_action_pressed("truck_bed_down"):
+		if engine_running and Input.is_action_pressed("truck_bed_down"):
 			dump_bed_angle = maxf(dump_bed_angle - delta * 0.55, 0.0)
 		if dump_bed_pivot != null:
 			dump_bed_pivot.rotation.x = dump_bed_angle
 
-	if vehicle == excavator_vehicle and Input.is_action_pressed("cabin_left"):
+	if engine_running and vehicle == excavator_vehicle and Input.is_action_pressed("cabin_left"):
 		cabin.rotate_y(cabin_speed * delta)
 	if vehicle == excavator_vehicle and Input.is_action_pressed("cabin_right"):
 		cabin.rotate_y(-cabin_speed * delta)

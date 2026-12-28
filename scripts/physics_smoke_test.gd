@@ -31,7 +31,29 @@ func _run_physics_smoke_test() -> void:
 		push_error("SMOKE_TEST_FAIL: fall recovery was triggered")
 		quit(1)
 		return
+	if scene.get("vehicle_lights").size() != 4:
+		push_error("SMOKE_TEST_FAIL: both vehicles must have functional headlights")
+		quit(1)
+		return
+	Input.action_press("toggle_lights")
+	await physics_frame
+	if not bool(scene.get("work_lights_enabled")):
+		push_error("SMOKE_TEST_FAIL: headlight toggle did not activate")
+		quit(1)
+		return
+	Input.action_press("toggle_lights")
+	await physics_frame
 	var start_position := machine.global_position
+	scene.set("engine_running", false)
+	Input.action_press("move_forward")
+	for frame in range(30):
+		await physics_frame
+	Input.action_release("move_forward")
+	if machine.global_position.distance_to(start_position) > 0.08:
+		push_error("SMOKE_TEST_FAIL: engine-off vehicle moved despite disabled engine")
+		quit(1)
+		return
+	scene.set("engine_running", true)
 	Input.action_press("move_forward")
 	for frame in range(30):
 		await physics_frame
@@ -114,5 +136,5 @@ func _run_physics_smoke_test() -> void:
 		push_error("SMOKE_TEST_FAIL: truck did not deliver transported soil")
 		quit(1)
 		return
-	print("SMOKE_TEST_PASS: terrain, excavator, vehicle switching, truck loading and soil delivery verified at y=", machine.global_position.y)
+	print("SMOKE_TEST_PASS: terrain, excavator, engine lockout, headlights, vehicle switching, truck loading and soil delivery verified at y=", machine.global_position.y)
 	quit(0)
