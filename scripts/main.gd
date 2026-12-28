@@ -11,6 +11,7 @@ var bulldozer: CharacterBody3D
 var wheel_loader: CharacterBody3D
 var playable_model_roots: Dictionary = {}
 var playable_model_metrics: Dictionary = {}
+var playable_articulation_counts: Dictionary = {}
 var loader_arm: Node3D
 var loader_bucket: Node3D
 var loader_soil: MeshInstance3D
@@ -2163,7 +2164,11 @@ func _attach_playable_model(target: CharacterBody3D, model_path: String, target_
 	alignment.add_child(imported_scene)
 	imported_scene.position = Vector3(-bounds.get_center().x * factor, -bounds.position.y * factor, -bounds.get_center().z * factor)
 	imported_scene.scale = Vector3.ONE * factor
+	var routed_parts := _route_imported_model_articulations(target, imported_scene)
+	playable_articulation_counts[target.name] = routed_parts
 	for part_name in hide_procedural_parts:
+		if target == excavator_vehicle and int(routed_parts.get("cabin", 0)) == 0 and str(part_name) in ["UpperDeck", "RearCounterweight", "EngineCover", "Exhaust", "CabRoof", "CabSafetyPillar", "WindshieldGlass", "SideWindowGlass"]:
+			continue
 		var old_part := target.find_child(str(part_name), true, false)
 		if old_part is VisualInstance3D:
 			(old_part as VisualInstance3D).visible = false
@@ -2177,6 +2182,59 @@ func _attach_playable_model(target: CharacterBody3D, model_path: String, target_
 	}
 	if visible_mesh_count < 3:
 		push_warning("Modelo jogável possui poucas malhas: " + model_path + " (" + str(visible_mesh_count) + ")")
+
+func _model_articulation_slot(target: CharacterBody3D, node_name: String) -> String:
+	var key := node_name.to_lower().replace("_", "").replace("-", "")
+	if target == excavator_vehicle:
+		if key.contains("bucket"): return "bucket"
+		if key.contains("stick") or key.contains("dipper") or key.contains("arm"): return "arm"
+		if key.contains("boom"): return "boom"
+		if key.contains("cab") or key.contains("upper"): return "cabin"
+	elif target == dump_truck:
+		if key.contains("dumpbed") or key.contains("dumpbody") or key.contains("bed"): return "bed"
+	elif target == bulldozer:
+		if key.contains("blade"): return "blade"
+	elif target == wheel_loader:
+		if key.contains("bucket"): return "bucket"
+		if key.contains("loaderarm") or key.contains("liftarm") or key.contains("boom"): return "arm"
+	return ""
+
+func _route_imported_model_articulations(target: CharacterBody3D, model_root: Node3D) -> Dictionary:
+	var destinations: Dictionary = {}
+	var counts := {"cabin": 0, "boom": 0, "arm": 0, "bucket": 0, "bed": 0, "blade": 0}
+	if target == excavator_vehicle:
+		destinations = {"cabin": cabin, "boom": boom_pivot, "arm": arm_pivot, "bucket": bucket_pivot}
+	elif target == dump_truck:
+		destinations = {"bed": dump_bed_pivot}
+	elif target == bulldozer:
+		destinations = {"blade": dozer_blade_pivot}
+	elif target == wheel_loader:
+		destinations = {"arm": loader_arm, "bucket": loader_bucket}
+	var candidates := model_root.find_children("*", "Node3D", true, false)
+	for candidate in candidates:
+		if candidate == model_root or candidate is Skeleton3D:
+			continue
+		var slot := _model_articulation_slot(target, candidate.name)
+		if slot.is_empty() or not destinations.has(slot):
+			continue
+		var mesh_count := 1 if candidate is MeshInstance3D and (candidate as MeshInstance3D).mesh != null else candidate.find_children("*", "MeshInstance3D", true, false).size()
+		if mesh_count <= 0:
+			continue
+		var ancestor := candidate.get_parent()
+		var already_grouped := false
+		while ancestor != null and ancestor != model_root:
+			if not _model_articulation_slot(target, ancestor.name).is_empty():
+				already_grouped = true
+				break
+			ancestor = ancestor.get_parent()
+		if already_grouped:
+			continue
+		var destination := destinations[slot] as Node3D
+		if destination == null:
+			continue
+		candidate.reparent(destination, true)
+		counts[slot] = int(counts[slot]) + 1
+	return counts
 
 func _measure_model_bounds(root_node: Node3D, current: Node, parent_transform: Transform3D) -> AABB:
 	var result := AABB()

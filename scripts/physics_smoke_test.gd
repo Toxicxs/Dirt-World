@@ -136,7 +136,8 @@ func _run_physics_smoke_test() -> void:
 		return
 	var playable_models: Dictionary = scene.get("playable_model_roots")
 	var playable_metrics: Dictionary = scene.get("playable_model_metrics")
-	if playable_models.size() != 4:
+	var articulation_metrics: Dictionary = scene.get("playable_articulation_counts")
+	if playable_models.size() != 4 or articulation_metrics.size() != 4:
 		push_error("SMOKE_TEST_FAIL: imported GLB models are not attached to all four playable machines")
 		quit(1)
 		return
