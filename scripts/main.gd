@@ -95,6 +95,7 @@ var mission_index := 0
 var mission_money := 0
 var game_started := false
 var title_overlay: Control
+var title_layer: CanvasLayer
 var menu_content: VBoxContainer
 var selected_start_vehicle := "excavator"
 var target_fps := 60
@@ -1076,13 +1077,21 @@ func _create_camera() -> void:
 	camera_pivot.add_child(follow_camera)
 
 func _create_title_screen() -> void:
+	# A interface do menu precisa estar em um CanvasLayer próprio, acima do HUD e da câmera 3D.
+	title_layer = CanvasLayer.new()
+	title_layer.name = "MainMenuCanvas"
+	title_layer.layer = 20
+	add_child(title_layer)
 	title_overlay = Control.new()
 	title_overlay.name = "MainMenuOverlay"
 	title_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	title_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	title_overlay.z_index = 100
 	var backdrop := ColorRect.new()
+	backdrop.name = "OpaqueMenuBackdrop"
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	backdrop.color = Color(0.025, 0.04, 0.035, 0.94)
+	backdrop.color = Color(0.025, 0.04, 0.035, 1.0)
+	backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
 	title_overlay.add_child(backdrop)
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -1104,7 +1113,7 @@ func _create_title_screen() -> void:
 	menu_content.add_theme_constant_override("separation", 11)
 	card.add_child(menu_content)
 	_show_main_menu()
-	add_child(title_overlay)
+	title_layer.add_child(title_overlay)
 
 func _clear_menu_content() -> void:
 	for child in menu_content.get_children():
@@ -1160,7 +1169,7 @@ func _show_main_menu() -> void:
 	_add_menu_button("MAPAS", Callable(self, "_show_map_menu"))
 	_add_menu_button("CONFIGURAÇÕES", Callable(self, "_show_settings_menu"))
 	var footer := Label.new()
-	footer.text = "ANDROID 0.7.0  •  ACESSO ANTECIPADO"
+	footer.text = "ANDROID 0.9.5  •  ACESSO ANTECIPADO"
 	footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	footer.add_theme_font_size_override("font_size", 11)
 	footer.add_theme_color_override("font_color", Color(0.58, 0.65, 0.59))
@@ -1228,9 +1237,9 @@ func _start_game() -> void:
 		if vehicle == target_vehicle:
 			break
 		_switch_active_vehicle()
-	if title_overlay != null and is_instance_valid(title_overlay):
-		title_overlay.hide()
-		title_overlay.queue_free()
+	if title_layer != null and is_instance_valid(title_layer):
+		title_layer.hide()
+		title_layer.queue_free()
 	print("Dirt World: jogo iniciado pelo menu principal.")
 
 func _create_hud() -> void:
@@ -1244,7 +1253,7 @@ func _create_hud() -> void:
 	panel.position = Vector2(16, 16)
 	panel.custom_minimum_size = Vector2(310, 122)
 	var label := Label.new()
-	label.text = "DIRT WORLD  |  ANDROID 0.8.3\nEscavadeira: cave e carregue o caminhão.\nPá-carregadeira: recolha terra e transfira ao caminhão.\nTrator: nivele o terreno; caminhão: transporte."
+	label.text = "DIRT WORLD  |  ANDROID 0.9.5\nEscavadeira: cave e carregue o caminhão.\nPá-carregadeira: recolha terra e transfira ao caminhão.\nTrator: nivele o terreno; caminhão: transporte."
 	label.add_theme_font_size_override("font_size", 14)
 	panel.add_child(label)
 	root.add_child(panel)

@@ -11,6 +11,33 @@ func _run_physics_smoke_test() -> void:
 		return
 	var scene := packed.instantiate()
 	root.add_child(scene)
+	await process_frame
+	var menu_layer := scene.get("title_layer") as CanvasLayer
+	var menu_overlay := scene.get("title_overlay") as Control
+	if menu_layer == null or menu_overlay == null or not menu_layer.visible or not menu_overlay.visible:
+		push_error("SMOKE_TEST_FAIL: main menu is not mounted in a visible CanvasLayer")
+		quit(1)
+		return
+	var opaque_backdrop := menu_overlay.get_node_or_null("OpaqueMenuBackdrop") as ColorRect
+	if opaque_backdrop == null or opaque_backdrop.color.a < 0.99:
+		push_error("SMOKE_TEST_FAIL: main menu backdrop is not fully opaque")
+		quit(1)
+		return
+	var play_button: Button
+	for candidate in scene.find_children("*", "Button", true, false):
+		var button := candidate as Button
+		if button.text == "JOGAR":
+			play_button = button
+			break
+	if play_button == null:
+		push_error("SMOKE_TEST_FAIL: JOGAR button was not created")
+		quit(1)
+		return
+	play_button.emit_signal("pressed")
+	if not bool(scene.get("game_started")) or menu_layer.visible:
+		push_error("SMOKE_TEST_FAIL: JOGAR button did not start the game and close the menu")
+		quit(1)
+		return
 	scene.set("game_started", true)
 	for frame in range(180):
 		await physics_frame
