@@ -83,6 +83,12 @@ var soil_label: Label
 var bucket_soil_visual: MeshInstance3D
 var boom_rod: MeshInstance3D
 var arm_rod: MeshInstance3D
+var excavator_hydraulic_sleeves: Array[MeshInstance3D] = []
+var excavator_hydraulic_pistons: Array[MeshInstance3D] = []
+var truck_bed_hydraulic_sleeves: Array[MeshInstance3D] = []
+var truck_bed_hydraulic_pistons: Array[MeshInstance3D] = []
+var dozer_hydraulic_sleeves: Array[MeshInstance3D] = []
+var dozer_hydraulic_pistons: Array[MeshInstance3D] = []
 var delivered_pile: MeshInstance3D
 var track_animation_parts: Array[Node3D] = []
 var warning_beacon: MeshInstance3D
@@ -570,6 +576,7 @@ func _create_vehicle() -> void:
 	boom_rod = _make_cylinder("BoomChromeRod", 0.045, 0.85, Color(0.76, 0.78, 0.76))
 	boom_rod.position = Vector3(0.36, -0.12, -1.3)
 	boom_rod.rotation.x = PI / 2.0
+	boom_rod.visible = false
 	boom_pivot.add_child(boom_rod)
 
 	arm_pivot = Node3D.new()
@@ -586,6 +593,7 @@ func _create_vehicle() -> void:
 	arm_rod = _make_cylinder("ArmChromeRod", 0.04, 0.68, Color(0.76, 0.78, 0.76))
 	arm_rod.position = Vector3(-0.27, 0.13, -1.17)
 	arm_rod.rotation.x = PI / 2.0
+	arm_rod.visible = false
 	arm_pivot.add_child(arm_rod)
 	bucket_pivot = Node3D.new()
 	bucket_pivot.name = "BucketPivot"
@@ -626,6 +634,9 @@ func _create_vehicle() -> void:
 		bucket_pivot.add_child(crystal)
 		excavator_azurite_crystals.append(crystal)
 
+	_create_excavator_hydraulic_pair(cabin, boom_pivot, Vector3(0.62, 0.25, -0.25), Vector3(0.42, -0.15, -1.15), "Boom")
+	_create_excavator_hydraulic_pair(boom_pivot, arm_pivot, Vector3(-0.3, 0.18, -0.45), Vector3(-0.24, 0.12, -1.05), "Arm")
+	_create_excavator_hydraulic_pair(arm_pivot, bucket_pivot, Vector3(0.28, 0.08, -0.35), Vector3(0.25, -0.12, -0.42), "Bucket")
 	for side in [-1.0, 1.0]:
 		var lamp := _make_box("WorkLight", Vector3(0.26, 0.15, 0.12), Color(0.95, 0.96, 0.8))
 		lamp.position = Vector3(side * 0.55, 2.05, -0.92)
@@ -643,7 +654,8 @@ func _create_vehicle() -> void:
 	excavator_vehicle = vehicle
 	add_child(vehicle)
 	_create_vehicle_lights(vehicle)
-	_attach_playable_model(vehicle, "res://assets/mint_machinery/yellow-excavator.glb", 4.2, ["SteelUndercarriage", "TrackBelt", "DriveWheel", "TrackRoller", "IndividualTrackShoe", "UpperDeck", "RearCounterweight", "EngineCover", "Exhaust", "CabRoof", "CabSafetyPillar", "WindshieldGlass", "SideWindowGlass", "BoomBase", "MainBoom", "BoomReinforcement"])
+	_attach_playable_model(vehicle, "res://assets/mint_machinery/yellow-excavator.glb", 4.2, ["SteelUndercarriage", "UpperDeck", "RearCounterweight", "EngineCover", "Exhaust", "CabRoof", "CabSafetyPillar", "WindshieldGlass", "SideWindowGlass", "BoomBase"])
+	_update_excavator_hydraulics()
 
 func _create_vehicle_lights(target: Node3D) -> void:
 	for side in [-1.0, 1.0]:
@@ -716,6 +728,12 @@ func _create_dump_truck() -> void:
 	truck_azurite_visual.position = Vector3(0.0, 1.02, 0.0)
 	truck_azurite_visual.visible = false
 	dump_bed_pivot.add_child(truck_azurite_visual)
+	var bed_ram_sleeve := _make_cylinder("DumpBedHydraulicSleeve", 0.16, 1.0, Color(0.20, 0.22, 0.22))
+	var bed_ram_piston := _make_cylinder("DumpBedHydraulicChromePiston", 0.075, 1.0, Color(0.78, 0.81, 0.82))
+	dump_truck.add_child(bed_ram_sleeve)
+	dump_truck.add_child(bed_ram_piston)
+	truck_bed_hydraulic_sleeves.append(bed_ram_sleeve)
+	truck_bed_hydraulic_pistons.append(bed_ram_piston)
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(2.6, 1.8, 5.1)
@@ -724,7 +742,8 @@ func _create_dump_truck() -> void:
 	dump_truck.add_child(collision)
 	add_child(dump_truck)
 	_create_vehicle_lights(dump_truck)
-	_attach_playable_model(dump_truck, "res://assets/mint_machinery/dump-truck.glb", 5.4, ["TruckChassis", "TruckCab", "TruckWindshield", "TruckWheel", "TruckWheelHub"])
+	_attach_playable_model(dump_truck, "res://assets/mint_machinery/dump-truck.glb", 5.4, ["TruckChassis", "TruckCab", "TruckWindshield"])
+	_update_dump_bed_hydraulics()
 
 func _create_bulldozer() -> void:
 	bulldozer = CharacterBody3D.new()
@@ -769,6 +788,12 @@ func _create_bulldozer() -> void:
 	cutting_edge.position = Vector3(0.0, -0.98, -0.18)
 	dozer_blade_pivot.add_child(cutting_edge)
 	for side in [-1.0, 1.0]:
+		var ram_sleeve := _make_cylinder("DozerBladeHydraulicSleeve", 0.14, 1.0, Color(0.20, 0.22, 0.22))
+		var ram_piston := _make_cylinder("DozerBladeChromePiston", 0.07, 1.0, Color(0.78, 0.81, 0.82))
+		bulldozer.add_child(ram_sleeve)
+		bulldozer.add_child(ram_piston)
+		dozer_hydraulic_sleeves.append(ram_sleeve)
+		dozer_hydraulic_pistons.append(ram_piston)
 		var arm := _make_box("DozerBladePushArm", Vector3(0.18, 0.2, 1.8), Color(0.25, 0.26, 0.24))
 		arm.position = Vector3(side * 1.12, -0.25, -1.0)
 		arm.rotation.x = -0.12
@@ -780,7 +805,8 @@ func _create_bulldozer() -> void:
 	bulldozer.add_child(collision)
 	add_child(bulldozer)
 	_create_vehicle_lights(bulldozer)
-	_attach_playable_model(bulldozer, "res://assets/mint_machinery/bulldozer.glb", 4.6, ["DozerMainFrame", "DozerEngineHood", "DozerCabin", "DozerCabGlass", "DozerTrackBelt", "DozerTrackRoller", "DozerTrackShoe"])
+	_attach_playable_model(bulldozer, "res://assets/mint_machinery/bulldozer.glb", 4.6, ["DozerMainFrame", "DozerEngineHood", "DozerCabin", "DozerCabGlass"])
+	_update_dozer_hydraulics()
 
 func _grade_terrain(delta: float) -> void:
 	dozer_grade_timer = maxf(0.0, dozer_grade_timer - delta)
@@ -919,7 +945,45 @@ func _create_wheel_loader() -> void:
 	wheel_loader.add_child(collision)
 	add_child(wheel_loader)
 	_create_vehicle_lights(wheel_loader)
-	_attach_playable_model(wheel_loader, "res://assets/mint_machinery/wheel-loader.glb", 4.7, ["LoaderChassis", "LoaderEngineHood", "LoaderCabin", "LoaderWindshield", "LoaderRoof", "LoaderTire", "LoaderHub"])
+	_attach_playable_model(wheel_loader, "res://assets/mint_machinery/wheel-loader.glb", 4.7, ["LoaderChassis", "LoaderEngineHood", "LoaderCabin", "LoaderWindshield", "LoaderRoof"])
+
+func _create_excavator_hydraulic_pair(parent_node: Node3D, moving_pivot: Node3D, anchor: Vector3, moving_point: Vector3, label: String) -> void:
+	var sleeve := _make_cylinder(label + "HydraulicSleeve", 0.115, 1.0, Color(0.20, 0.22, 0.22))
+	var piston := _make_cylinder(label + "ChromePiston", 0.058, 1.0, Color(0.78, 0.81, 0.82))
+	parent_node.add_child(sleeve)
+	parent_node.add_child(piston)
+	excavator_hydraulic_sleeves.append(sleeve)
+	excavator_hydraulic_pistons.append(piston)
+	sleeve.set_meta("anchor", anchor)
+	sleeve.set_meta("moving_pivot_path", parent_node.get_path_to(moving_pivot))
+	sleeve.set_meta("moving_point", moving_point)
+	piston.set_meta("hydraulic_pair", excavator_hydraulic_sleeves.size() - 1)
+
+func _update_excavator_hydraulics() -> void:
+	var parents: Array[Node3D] = [cabin, boom_pivot, arm_pivot]
+	var pivots: Array[Node3D] = [boom_pivot, arm_pivot, bucket_pivot]
+	var anchors: Array[Vector3] = [Vector3(0.62, 0.25, -0.25), Vector3(-0.3, 0.18, -0.45), Vector3(0.28, 0.08, -0.35)]
+	var moving_points: Array[Vector3] = [Vector3(0.42, -0.15, -1.15), Vector3(-0.24, 0.12, -1.05), Vector3(0.25, -0.12, -0.42)]
+	for i in range(mini(3, excavator_hydraulic_sleeves.size())):
+		var parent_node := parents[i]
+		var end_point := parent_node.to_local(pivots[i].to_global(moving_points[i]))
+		_place_hydraulic_segments(excavator_hydraulic_sleeves[i], excavator_hydraulic_pistons[i], anchors[i], end_point)
+
+func _update_dump_bed_hydraulics() -> void:
+	if dump_truck == null or dump_bed_pivot == null or truck_bed_hydraulic_sleeves.is_empty():
+		return
+	var start_point := Vector3(0.0, 0.12, 0.25)
+	var end_point := dump_truck.to_local(dump_bed_pivot.to_global(Vector3(0.0, 0.5, 0.72)))
+	_place_hydraulic_segments(truck_bed_hydraulic_sleeves[0], truck_bed_hydraulic_pistons[0], start_point, end_point)
+
+func _update_dozer_hydraulics() -> void:
+	if bulldozer == null or dozer_blade_pivot == null:
+		return
+	for i in range(mini(2, dozer_hydraulic_sleeves.size())):
+		var side := -1.0 if i == 0 else 1.0
+		var start_point := Vector3(side * 0.82, -0.05, -0.9)
+		var end_point := bulldozer.to_local(dozer_blade_pivot.to_global(Vector3(side * 0.95, -0.3, -0.15)))
+		_place_hydraulic_segments(dozer_hydraulic_sleeves[i], dozer_hydraulic_pistons[i], start_point, end_point)
 
 func _place_hydraulic_segments(sleeve: MeshInstance3D, piston: MeshInstance3D, start_point: Vector3, end_point: Vector3) -> void:
 	var axis := end_point - start_point
@@ -1711,6 +1775,7 @@ func _physics_process(delta: float) -> void:
 			dump_bed_angle = maxf(dump_bed_angle - delta * 0.55, 0.0)
 		if dump_bed_pivot != null:
 			dump_bed_pivot.rotation.x = dump_bed_angle
+			_update_dump_bed_hydraulics()
 	else:
 		dust_cooldown = maxf(0.0, dust_cooldown - delta)
 		if Vector2(vehicle.velocity.x, vehicle.velocity.z).length() > 0.4 and dust_cooldown <= 0.0:
@@ -1722,6 +1787,7 @@ func _physics_process(delta: float) -> void:
 			dozer_blade_angle = minf(dozer_blade_angle + delta * 0.55, 0.16)
 		if dozer_blade_pivot != null:
 			dozer_blade_pivot.rotation.x = dozer_blade_angle
+		_update_dozer_hydraulics()
 		_grade_terrain(delta)
 
 	if engine_running and vehicle == excavator_vehicle and Input.is_action_pressed("cabin_left"):
@@ -1737,14 +1803,7 @@ func _physics_process(delta: float) -> void:
 	if engine_running and vehicle == excavator_vehicle and Input.is_action_pressed("arm_down"):
 		arm_pivot.rotate_x(-hydraulic_speed * delta)
 	# Extensão visual dos cromados acompanha os movimentos dos braços hidráulicos.
-	if boom_rod != null:
-		var boom_extension := clampf(0.9 + sin(boom_pivot.rotation.x) * 0.22, 0.68, 1.12)
-		boom_rod.scale.y = boom_extension
-		boom_rod.position.y = -0.12 - (boom_extension - 0.9) * 0.22
-	if arm_rod != null:
-		var arm_extension := clampf(0.9 + sin(arm_pivot.rotation.x) * 0.24, 0.65, 1.15)
-		arm_rod.scale.y = arm_extension
-		arm_rod.position.y = 0.13 - (arm_extension - 0.9) * 0.18
+	_update_excavator_hydraulics()
 	if engine_running and vehicle == excavator_vehicle and Input.is_action_pressed("bucket_curl"):
 		bucket_pivot.rotate_x(hydraulic_speed * delta)
 	if engine_running and vehicle == excavator_vehicle and Input.is_action_pressed("bucket_dump"):

@@ -106,7 +106,7 @@ func _run_physics_smoke_test() -> void:
 		quit(1)
 		return
 	var dozer := scene.get_node_or_null("PlayableBulldozer") as CharacterBody3D
-	if dozer == null or dozer.get_node_or_null("DozerBladePivot") == null:
+	if dozer == null or dozer.get_node_or_null("DozerBladePivot") == null or scene.get("dozer_hydraulic_sleeves").size() != 2:
 		push_error("SMOKE_TEST_FAIL: playable bulldozer or articulated blade missing")
 		quit(1)
 		return
@@ -149,7 +149,7 @@ func _run_physics_smoke_test() -> void:
 		push_error("SMOKE_TEST_FAIL: playable dump truck or articulated bed missing")
 		quit(1)
 		return
-	if scene.get("truck_wheel_parts").size() != 4 or scene.get("truck_front_wheels").size() != 2:
+	if scene.get("truck_wheel_parts").size() != 4 or scene.get("truck_front_wheels").size() != 2 or scene.get("truck_bed_hydraulic_sleeves").size() != 1:
 		push_error("SMOKE_TEST_FAIL: truck wheel animation/steering references missing")
 		quit(1)
 		return
@@ -215,6 +215,10 @@ func _run_physics_smoke_test() -> void:
 		quit(1)
 		return
 	var piston_before: Vector3 = (scene.get("loader_lift_pistons")[0] as MeshInstance3D).position
+	if scene.get("excavator_hydraulic_sleeves").size() != 3 or scene.get("excavator_hydraulic_pistons").size() != 3:
+		push_error("SMOKE_TEST_FAIL: excavator boom, arm and bucket hydraulic cylinders missing")
+		quit(1)
+		return
 	var arm_before := float(scene.get("loader_arm_angle"))
 	Input.action_press("loader_arm_up")
 	for frame in range(30):
@@ -392,6 +396,7 @@ func _run_physics_smoke_test() -> void:
 		push_error("SMOKE_TEST_FAIL: azurite sale reward failed")
 		quit(1)
 		return
+	print("SMOKE_TEST_HYDRAULICS_PASS: excavator, truck bed, bulldozer blade and wheel loader cylinders verified")
 	print("SMOKE_TEST_AZURITE_PASS: extraction, separate truck cargo and sale reward verified")
 	print("SMOKE_TEST_WORKER_GAIT_PASS: articulated arms and legs animate in alternating gait")
 	print("SMOKE_TEST_PASS: terrain, excavator, engine lockout, headlights, four vehicle switching, bulldozer blade and wheel loader hydraulics, terrain scooping, truck transfer and drive, truck loading, soil delivery, worker proximity interaction and articulated worker gait verified at y=", machine.global_position.y)
