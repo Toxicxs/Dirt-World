@@ -972,7 +972,7 @@ func _add_menu_button(caption: String, callback: Callable, highlighted: bool = f
 func _show_main_menu() -> void:
 	_clear_menu_content()
 	_add_menu_heading("DIRT WORLD", "SIMULADOR DE MÁQUINAS PESADAS\nEscolha uma área para continuar.")
-	var selected_name := {"excavator":"ESCAVADEIRA", "truck":"CAMINHÃO BASCULANTE", "bulldozer":"TRATOR DE ESTEIRAS", "wheel_loader":"PÁ-CARREGADEIRA"}.get(selected_start_vehicle, "ESCAVADEIRA")
+	var selected_name: String = {"excavator":"ESCAVADEIRA", "truck":"CAMINHÃO BASCULANTE", "bulldozer":"TRATOR DE ESTEIRAS", "wheel_loader":"PÁ-CARREGADEIRA"}.get(selected_start_vehicle, "ESCAVADEIRA")
 	var selection := Label.new()
 	selection.text = "VEÍCULO INICIAL: " + selected_name
 	selection.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
