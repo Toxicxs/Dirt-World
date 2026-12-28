@@ -41,6 +41,16 @@ func _run_physics_smoke_test() -> void:
 	scene.set("game_started", true)
 	for frame in range(180):
 		await physics_frame
+	var asset_yard := scene.get_node_or_null("MintHeavyMachineryYard") as Node3D
+	if asset_yard == null:
+		push_error("SMOKE_TEST_FAIL: heavy machinery display yard is missing")
+		quit(1)
+		return
+	for imported_mesh in asset_yard.find_children("*", "MeshInstance3D", true, false):
+		if (imported_mesh as MeshInstance3D).mesh == null:
+			push_error("SMOKE_TEST_FAIL: display yard contains a null mesh resource")
+			quit(1)
+			return
 	var rock_field := scene.get_node_or_null("RockField") as Node3D
 	if rock_field == null or rock_field.get_child_count() < 20:
 		push_error("SMOKE_TEST_FAIL: mine boulder field and collision obstacles missing")
