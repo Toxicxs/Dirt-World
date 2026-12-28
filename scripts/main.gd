@@ -92,6 +92,10 @@ var worker_player: CharacterBody3D
 var worker_visual: Node3D
 var on_foot := false
 var worker_walk_phase := 0.0
+var worker_left_arm_pivot: Node3D
+var worker_right_arm_pivot: Node3D
+var worker_left_leg_pivot: Node3D
+var worker_right_leg_pivot: Node3D
 var dust_cooldown := 0.0
 var dust_material: StandardMaterial3D
 const WORKER_VEHICLE_INTERACTION_DISTANCE := 4.5
@@ -1598,21 +1602,37 @@ func _build_worker_model(parent: Node3D) -> void:
 		var stripe := _make_box("ReflectiveVestStripe", Vector3(0.055, 0.43, 0.012), Color(0.88, 0.94, 0.88))
 		stripe.position = Vector3(side * 0.145, 1.08, -0.161)
 		parent.add_child(stripe)
+		var arm_pivot := Node3D.new()
+		arm_pivot.name = "WorkerLeftArmPivot" if side < 0.0 else "WorkerRightArmPivot"
+		arm_pivot.position = Vector3(side * 0.32, 1.27, 0.0)
+		parent.add_child(arm_pivot)
 		var sleeve := _make_box("WorkerSleeve", Vector3(0.16, 0.34, 0.18), orange)
-		sleeve.position = Vector3(side * 0.32, 1.10, 0)
-		parent.add_child(sleeve)
+		sleeve.position = Vector3(0.0, -0.17, 0.0)
+		arm_pivot.add_child(sleeve)
 		var forearm := _make_box("WorkerForearm", Vector3(0.125, 0.27, 0.14), orange)
-		forearm.position = Vector3(side * 0.34, 0.82, -0.015)
-		parent.add_child(forearm)
+		forearm.position = Vector3(0.0, -0.45, -0.015)
+		arm_pivot.add_child(forearm)
 		var glove := _make_box("WorkerGlove", Vector3(0.14, 0.12, 0.14), dark)
-		glove.position = Vector3(side * 0.34, 0.63, -0.025)
-		parent.add_child(glove)
+		glove.position = Vector3(0.0, -0.64, -0.025)
+		arm_pivot.add_child(glove)
+		if side < 0.0:
+			worker_left_arm_pivot = arm_pivot
+		else:
+			worker_right_arm_pivot = arm_pivot
+		var leg_pivot := Node3D.new()
+		leg_pivot.name = "WorkerLeftLegPivot" if side < 0.0 else "WorkerRightLegPivot"
+		leg_pivot.position = Vector3(side * 0.13, 0.75, 0.0)
+		parent.add_child(leg_pivot)
 		var leg := _make_box("WorkerTrouserLeg", Vector3(0.19, 0.53, 0.22), navy)
-		leg.position = Vector3(side * 0.13, 0.49, 0.015)
-		parent.add_child(leg)
+		leg.position = Vector3(0.0, -0.26, 0.015)
+		leg_pivot.add_child(leg)
 		var boot := _make_box("WorkerSafetyBoot", Vector3(0.20, 0.15, 0.32), dark)
-		boot.position = Vector3(side * 0.13, 0.12, -0.055)
-		parent.add_child(boot)
+		boot.position = Vector3(0.0, -0.63, -0.055)
+		leg_pivot.add_child(boot)
+		if side < 0.0:
+			worker_left_leg_pivot = leg_pivot
+		else:
+			worker_right_leg_pivot = leg_pivot
 	var belt := _make_box("WorkerUtilityBelt", Vector3(0.43, 0.075, 0.29), dark)
 	belt.position.y = 0.75
 	parent.add_child(belt)
@@ -1673,11 +1693,20 @@ func _process_worker_movement(delta: float) -> void:
 	if move_dir.length() > 0.08:
 		worker_player.rotation.y = atan2(-move_dir.x, -move_dir.z)
 		worker_walk_phase += delta * 8.0
-		worker_visual.position.y = absf(sin(worker_walk_phase)) * 0.045
+		worker_visual.position.y = absf(sin(worker_walk_phase * 2.0)) * 0.045
 		worker_visual.rotation.z = sin(worker_walk_phase) * 0.035
 	else:
 		worker_visual.position.y = move_toward(worker_visual.position.y, 0.0, delta * 0.2)
 		worker_visual.rotation.z = move_toward(worker_visual.rotation.z, 0.0, delta * 0.2)
+	var gait := sin(worker_walk_phase) * 0.58 if move_dir.length() > 0.08 else 0.0
+	if worker_left_leg_pivot != null:
+		worker_left_leg_pivot.rotation.x = move_toward(worker_left_leg_pivot.rotation.x, gait, delta * 9.0)
+	if worker_right_leg_pivot != null:
+		worker_right_leg_pivot.rotation.x = move_toward(worker_right_leg_pivot.rotation.x, -gait, delta * 9.0)
+	if worker_left_arm_pivot != null:
+		worker_left_arm_pivot.rotation.x = move_toward(worker_left_arm_pivot.rotation.x, -gait * 0.78, delta * 9.0)
+	if worker_right_arm_pivot != null:
+		worker_right_arm_pivot.rotation.x = move_toward(worker_right_arm_pivot.rotation.x, gait * 0.78, delta * 9.0)
 	worker_player.move_and_slide()
 	var machine_distance := Vector2(worker_player.global_position.x - vehicle.global_position.x, worker_player.global_position.z - vehicle.global_position.z).length()
 	if machine_distance <= WORKER_VEHICLE_INTERACTION_DISTANCE:

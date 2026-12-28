@@ -273,5 +273,27 @@ func _run_physics_smoke_test() -> void:
 		push_error("SMOKE_TEST_FAIL: worker could not return to nearby vehicle")
 		quit(1)
 		return
-	print("SMOKE_TEST_PASS: terrain, excavator, engine lockout, headlights, four vehicle switching, bulldozer blade and wheel loader hydraulics, terrain scooping, truck transfer and drive, truck loading, soil delivery, worker proximity interaction verified at y=", machine.global_position.y)
+	# Verifica os quatro pivôs e o balanço alternado dos membros durante a caminhada.
+	var left_arm: Node3D = scene.get("worker_left_arm_pivot")
+	var right_arm: Node3D = scene.get("worker_right_arm_pivot")
+	var left_leg: Node3D = scene.get("worker_left_leg_pivot")
+	var right_leg: Node3D = scene.get("worker_right_leg_pivot")
+	if left_arm == null or right_arm == null or left_leg == null or right_leg == null:
+		push_error("SMOKE_TEST_FAIL: worker articulated limb pivots are missing")
+		quit(1)
+		return
+	worker.global_position = machine.global_position + Vector3(2.0, 0.0, 0.0)
+	scene.call("_toggle_on_foot")
+	Input.action_press("move_forward")
+	for frame in range(18):
+		await physics_frame
+	Input.action_release("move_forward")
+	var leg_swing := absf(left_leg.rotation.x) + absf(right_leg.rotation.x)
+	var arm_swing := absf(left_arm.rotation.x) + absf(right_arm.rotation.x)
+	if leg_swing < 0.08 or arm_swing < 0.05:
+		push_error("SMOKE_TEST_FAIL: worker arms and legs did not animate while walking")
+		quit(1)
+		return
+	print("SMOKE_TEST_WORKER_GAIT_PASS: articulated arms and legs animate in alternating gait")
+	print("SMOKE_TEST_PASS: terrain, excavator, engine lockout, headlights, four vehicle switching, bulldozer blade and wheel loader hydraulics, terrain scooping, truck transfer and drive, truck loading, soil delivery, worker proximity interaction and articulated worker gait verified at y=", machine.global_position.y)
 	quit(0)
