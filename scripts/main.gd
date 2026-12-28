@@ -134,6 +134,16 @@ var rain_enabled := false
 var terrain_wetness := 0.0
 var world_time_hours := 9.0
 var day_cycle_speed := 0.018
+var engine_idle_stream: AudioStreamWAV
+var hydraulic_piston_stream: AudioStreamWAV
+var digging_soil_stream: AudioStreamWAV
+var rain_loop_stream: AudioStreamWAV
+var footsteps_gravel_stream: AudioStreamWAV
+var engine_audio_players: Dictionary = {}
+var hydraulic_audio_players: Dictionary = {}
+var digging_audio_players: Dictionary = {}
+var rain_audio_player: AudioStreamPlayer
+var worker_footsteps_player: AudioStreamPlayer3D
 const SAVE_FILE_PATH := "user://dirt_world_save.json"
 const WORKER_VEHICLE_INTERACTION_DISTANCE := 4.5
 const MISSION_TARGETS := [6.0, 18.0, 36.0]
@@ -143,6 +153,7 @@ const MISSION_REWARDS := [500, 1200, 2500]
 func _ready() -> void:
 	_configure_mobile_actions()
 	_create_environment()
+	_load_audio_assets()
 	_create_ground()
 	_create_site_props()
 	_create_azurite_deposits()
@@ -198,6 +209,26 @@ func _create_environment() -> void:
 	world_environment.environment = environment
 	add_child(world_environment)
 	_create_rain_system()
+
+func _load_audio_assets() -> void:
+	engine_idle_stream = load("res://assets/audio/engine_idle.wav") as AudioStreamWAV
+	hydraulic_piston_stream = load("res://assets/audio/hydraulic_piston.wav") as AudioStreamWAV
+	digging_soil_stream = load("res://assets/audio/digging_soil.wav") as AudioStreamWAV
+	rain_loop_stream = load("res://assets/audio/rain_loop.wav") as AudioStreamWAV
+	footsteps_gravel_stream = load("res://assets/audio/footsteps_gravel.wav") as AudioStreamWAV
+	if engine_idle_stream != null:
+		engine_idle_stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		engine_idle_stream.loop_begin = 0
+		engine_idle_stream.loop_end = int(engine_idle_stream.get_length() * engine_idle_stream.mix_rate)
+	if rain_loop_stream != null:
+		rain_loop_stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		rain_loop_stream.loop_begin = 0
+		rain_loop_stream.loop_end = int(rain_loop_stream.get_length() * rain_loop_stream.mix_rate)
+	rain_audio_player = AudioStreamPlayer.new()
+	rain_audio_player.name = "RainAmbienceAudio"
+	rain_audio_player.stream = rain_loop_stream
+	rain_audio_player.volume_db = -23.0
+	add_child(rain_audio_player)
 
 func _create_ground() -> void:
 	terrain_body = StaticBody3D.new()
@@ -316,6 +347,7 @@ func _dig_terrain(delta: float) -> void:
 			terrain_heights[index] = maxf(-2.5, old_height - amount)
 			removed += old_height - terrain_heights[index]
 	if removed > 0.001:
+		_play_digging_audio(excavator_vehicle)
 		# Conversão inicial aproximada para volume de carga, limitada pela caçamba.
 		var collected_volume := removed * 0.04
 		var accepted_volume := minf(collected_volume, bucket_capacity - bucket_load)
@@ -698,6 +730,30 @@ func _create_vehicle_lights(target: Node3D) -> void:
 		headlight.visible = work_lights_enabled
 		target.add_child(headlight)
 		vehicle_lights.append(headlight)
+	var engine_player := AudioStreamPlayer3D.new()
+	engine_player.name = "EngineIdleAudio"
+	engine_player.stream = engine_idle_stream
+	engine_player.volume_db = -19.0
+	engine_player.max_distance = 58.0
+	engine_player.unit_size = 9.0
+	target.add_child(engine_player)
+	engine_audio_players[target.name] = engine_player
+	var hydraulic_player := AudioStreamPlayer3D.new()
+	hydraulic_player.name = "HydraulicPistonAudio"
+	hydraulic_player.stream = hydraulic_piston_stream
+	hydraulic_player.volume_db = -13.0
+	hydraulic_player.max_distance = 34.0
+	hydraulic_player.unit_size = 7.0
+	target.add_child(hydraulic_player)
+	hydraulic_audio_players[target.name] = hydraulic_player
+	var digging_player := AudioStreamPlayer3D.new()
+	digging_player.name = "SoilDiggingAudio"
+	digging_player.stream = digging_soil_stream
+	digging_player.volume_db = -14.0
+	digging_player.max_distance = 32.0
+	digging_player.unit_size = 7.0
+	target.add_child(digging_player)
+	digging_audio_players[target.name] = digging_player
 
 func _update_vehicle_status() -> void:
 	if vehicle_status_label != null:
@@ -1063,6 +1119,7 @@ func _loader_scoop_terrain(delta: float) -> void:
 			removed += old_h - new_h
 			terrain_heights[idx] = new_h
 	if removed > 0.001:
+		_play_digging_audio(wheel_loader)
 		var amount := minf(removed * 0.045, loader_capacity - loader_load)
 		loader_load += amount
 		excavated_soil += amount
@@ -1334,6 +1391,7 @@ func _start_game() -> void:
 		if vehicle == target_vehicle:
 			break
 		_switch_active_vehicle()
+	_update_engine_audio()
 	if title_layer != null and is_instance_valid(title_layer):
 		title_layer.hide()
 		title_layer.queue_free()
@@ -1493,6 +1551,7 @@ func _mine_azurite(delta: float) -> void:
 	var selected: Dictionary = azurite_deposits[nearest]
 	var mined := minf(minf(delta * 0.85, float(selected["remaining"])), excavator_azurite_capacity - excavator_azurite)
 	excavator_azurite += mined
+	_play_digging_audio(excavator_vehicle)
 	selected["remaining"] = float(selected["remaining"]) - mined
 	var fill := clampf(float(selected["remaining"]) / float(selected["capacity"]), 0.0, 1.0)
 	var deposit_root := selected["root"] as Node3D
@@ -1756,6 +1815,7 @@ func _animate_machinery(delta: float, input_dir: Vector2) -> void:
 
 func _toggle_engine() -> void:
 	engine_running = not engine_running
+	_update_engine_audio()
 	_update_vehicle_status()
 
 func _toggle_work_lights() -> void:
@@ -1784,6 +1844,7 @@ func _physics_process(delta: float) -> void:
 		_toggle_work_lights()
 	if Input.is_action_just_pressed("switch_vehicle"):
 		_switch_active_vehicle()
+	_play_active_hydraulic_audio()
 	var input_dir := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	if not engine_running:
 		input_dir = Vector2.ZERO
@@ -1913,6 +1974,49 @@ func _process(delta: float) -> void:
 	_update_day_cycle(delta)
 	_update_weather(delta)
 
+func _update_engine_audio() -> void:
+	for vehicle_name in engine_audio_players:
+		var player := engine_audio_players[vehicle_name] as AudioStreamPlayer3D
+		var should_play := game_started and engine_running and vehicle != null and str(vehicle_name) == vehicle.name
+		if should_play:
+			if not player.playing:
+				player.play()
+		elif player.playing:
+			player.stop()
+
+func _update_rain_audio() -> void:
+	if rain_audio_player == null:
+		return
+	if rain_enabled:
+		if not rain_audio_player.playing:
+			rain_audio_player.play()
+	elif rain_audio_player.playing:
+		rain_audio_player.stop()
+
+func _play_digging_audio(target: Node3D) -> void:
+	if target == null or not digging_audio_players.has(target.name):
+		return
+	var player := digging_audio_players[target.name] as AudioStreamPlayer3D
+	if player != null and not player.playing:
+		player.play()
+
+func _play_active_hydraulic_audio() -> void:
+	if not engine_running or vehicle == null or not hydraulic_audio_players.has(vehicle.name):
+		return
+	var active := false
+	if vehicle == excavator_vehicle:
+		active = Input.is_action_pressed("boom_up") or Input.is_action_pressed("boom_down") or Input.is_action_pressed("arm_up") or Input.is_action_pressed("arm_down") or Input.is_action_pressed("bucket_curl") or Input.is_action_pressed("bucket_dump")
+	elif vehicle == dump_truck:
+		active = Input.is_action_pressed("truck_bed_up") or Input.is_action_pressed("truck_bed_down")
+	elif vehicle == bulldozer:
+		active = Input.is_action_pressed("dozer_blade_lower") or Input.is_action_pressed("dozer_blade_raise")
+	elif vehicle == wheel_loader:
+		active = Input.is_action_pressed("loader_arm_up") or Input.is_action_pressed("loader_arm_down") or Input.is_action_pressed("loader_bucket_curl") or Input.is_action_pressed("loader_bucket_dump")
+	if active:
+		var player := hydraulic_audio_players[vehicle.name] as AudioStreamPlayer3D
+		if player != null and not player.playing:
+			player.play()
+
 func _create_rain_system() -> void:
 	rain_particles = GPUParticles3D.new()
 	rain_particles.name = "ConstructionSiteRain"
@@ -1948,6 +2052,7 @@ func _toggle_rain() -> void:
 	if rain_particles != null:
 		rain_particles.emitting = rain_enabled
 		rain_particles.visible = rain_enabled
+	_update_rain_audio()
 	_update_vehicle_status()
 
 func _update_weather(delta: float) -> void:
@@ -2062,6 +2167,7 @@ func _load_game() -> void:
 	if rain_particles != null:
 		rain_particles.emitting = rain_enabled
 		rain_particles.visible = rain_enabled
+	_update_rain_audio()
 	_update_weather(0.0)
 	_update_day_cycle(0.0)
 	var active_name := str(data.get("active_vehicle", "DetailedExcavator"))
@@ -2101,6 +2207,13 @@ func _create_worker_player() -> void:
 	_build_worker_model(worker_visual)
 	add_child(worker_player)
 	worker_player.visible = false
+	worker_footsteps_player = AudioStreamPlayer3D.new()
+	worker_footsteps_player.name = "WorkerGravelFootstepsAudio"
+	worker_footsteps_player.stream = footsteps_gravel_stream
+	worker_footsteps_player.volume_db = -12.0
+	worker_footsteps_player.max_distance = 22.0
+	worker_footsteps_player.unit_size = 5.0
+	worker_player.add_child(worker_footsteps_player)
 
 func _build_worker_model(parent: Node3D) -> void:
 	var skin := Color(0.55, 0.34, 0.23)
@@ -2245,6 +2358,8 @@ func _process_worker_movement(delta: float) -> void:
 	if worker_right_arm_pivot != null:
 		worker_right_arm_pivot.rotation.x = move_toward(worker_right_arm_pivot.rotation.x, gait * 0.78, delta * 9.0)
 	worker_player.move_and_slide()
+	if move_dir.length() > 0.08 and worker_footsteps_player != null and not worker_footsteps_player.playing:
+		worker_footsteps_player.play()
 	var machine_distance := Vector2(worker_player.global_position.x - vehicle.global_position.x, worker_player.global_position.z - vehicle.global_position.z).length()
 	if machine_distance <= WORKER_VEHICLE_INTERACTION_DISTANCE:
 		vehicle_status_label.text = "PERTO DA MÁQUINA | toque A PÉ / MÁQUINA para entrar"
@@ -2271,6 +2386,7 @@ func _switch_active_vehicle() -> void:
 		vehicle.add_child(camera_pivot)
 		camera_pivot.position = Vector3(0, 2.7, 0.4)
 		camera_pivot.rotation = Vector3.ZERO
+	_update_engine_audio()
 
 
 func _attach_playable_model(target: CharacterBody3D, model_path: String, target_length: float, hide_procedural_parts: Array) -> void:
