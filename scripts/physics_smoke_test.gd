@@ -173,6 +173,27 @@ func _run_physics_smoke_test() -> void:
 		push_error("SMOKE_TEST_FAIL: loader drive or wheel animation failed")
 		quit(1)
 		return
+	# Testa a coleta real de terreno pela caçamba articulada.
+	scene.set("loader_arm_angle", -0.42)
+	scene.set("loader_bucket_angle", 0.78)
+	(scene.get("loader_arm") as Node3D).rotation.x = -0.42
+	(scene.get("loader_bucket") as Node3D).rotation.x = 0.78
+	var loader_load_before := float(scene.get("loader_load"))
+	for frame in range(8):
+		scene.call("_loader_scoop_terrain", 0.3)
+		await physics_frame
+	if float(scene.get("loader_load")) <= loader_load_before:
+		push_error("SMOKE_TEST_FAIL: wheel loader bucket did not collect terrain")
+		quit(1)
+		return
+	# A pá deve conseguir transferir a carga diretamente ao caminhão.
+	truck.global_position = loader.global_position + Vector3(4.0, 0.0, 0.0)
+	scene.call("_try_unload_soil")
+	await create_timer(1.1).timeout
+	if float(scene.get("truck_load")) <= 0.01 or float(scene.get("loader_load")) >= loader_load_before + 0.001:
+		push_error("SMOKE_TEST_FAIL: wheel loader did not transfer collected soil to truck")
+		quit(1)
+		return
 	scene.call("_switch_active_vehicle")
 	if scene.get("vehicle") != machine:
 		push_error("SMOKE_TEST_FAIL: vehicle switching did not return to excavator")
@@ -196,5 +217,5 @@ func _run_physics_smoke_test() -> void:
 		push_error("SMOKE_TEST_FAIL: truck did not deliver transported soil")
 		quit(1)
 		return
-	print("SMOKE_TEST_PASS: terrain, excavator, engine lockout, headlights, four vehicle switching, bulldozer blade and wheel loader hydraulics and drive, truck loading and soil delivery verified at y=", machine.global_position.y)
+	print("SMOKE_TEST_PASS: terrain, excavator, engine lockout, headlights, four vehicle switching, bulldozer blade and wheel loader hydraulics, terrain scooping, truck transfer and drive, truck loading and soil delivery verified at y=", machine.global_position.y)
 	quit(0)

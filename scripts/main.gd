@@ -1067,7 +1067,7 @@ func _create_hud() -> void:
 	panel.position = Vector2(16, 16)
 	panel.custom_minimum_size = Vector2(310, 122)
 	var label := Label.new()
-	label.text = "DIRT WORLD  |  ANDROID 0.8.0\nEscavadeira: cave e carregue o caminhão.\nPá-carregadeira: recolha terra e carregue o caminhão.\nTrator: nivele o terreno; caminhão: transporte."
+	label.text = "DIRT WORLD  |  ANDROID 0.8.1\nEscavadeira: cave e carregue o caminhão.\nPá-carregadeira: recolha terra e transfira ao caminhão.\nTrator: nivele o terreno; caminhão: transporte."
 	label.add_theme_font_size_override("font_size", 14)
 	panel.add_child(label)
 	root.add_child(panel)
@@ -1352,6 +1352,8 @@ func _physics_process(delta: float) -> void:
 		loader_bucket.rotation.x = loader_bucket_angle
 		if engine_running and Input.is_action_pressed("loader_scoop"):
 			_loader_scoop_terrain(delta)
+		if engine_running and Input.is_action_just_pressed("unload_soil"):
+			_try_unload_soil()
 		dust_cooldown = maxf(0.0, dust_cooldown - delta)
 		if Vector2(vehicle.velocity.x, vehicle.velocity.z).length() > 0.4 and dust_cooldown <= 0.0:
 			_spawn_dust_puff()
