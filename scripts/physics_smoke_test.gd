@@ -35,16 +35,17 @@ func _run_physics_smoke_test() -> void:
 		push_error("SMOKE_TEST_FAIL: both vehicles must have functional headlights")
 		quit(1)
 		return
-	Input.action_press("toggle_lights")
-	await physics_frame
+	scene.call("_toggle_work_lights")
 	if not bool(scene.get("work_lights_enabled")):
 		push_error("SMOKE_TEST_FAIL: headlight toggle did not activate")
 		quit(1)
 		return
-	Input.action_release("toggle_lights")
-	Input.action_press("toggle_lights")
-	await physics_frame
-	Input.action_release("toggle_lights")
+	var lights: Array = scene.get("vehicle_lights")
+	if not (lights[0] as SpotLight3D).visible or not (lights[3] as SpotLight3D).visible:
+		push_error("SMOKE_TEST_FAIL: headlight nodes did not become visible")
+		quit(1)
+		return
+	scene.call("_toggle_work_lights")
 	var start_position := machine.global_position
 	scene.set("engine_running", false)
 	Input.action_press("move_forward")

@@ -1035,17 +1035,23 @@ func _animate_machinery(delta: float, input_dir: Vector2) -> void:
 	if operator_head != null:
 		operator_head.rotation.y = sin(animation_clock * 0.7) * 0.035
 
+func _toggle_engine() -> void:
+	engine_running = not engine_running
+	_update_vehicle_status()
+
+func _toggle_work_lights() -> void:
+	work_lights_enabled = not work_lights_enabled
+	for light in vehicle_lights:
+		light.visible = work_lights_enabled
+	_update_vehicle_status()
+
 func _physics_process(delta: float) -> void:
 	if not game_started or vehicle == null:
 		return
 	if Input.is_action_just_pressed("toggle_engine"):
-		engine_running = not engine_running
-		_update_vehicle_status()
+		_toggle_engine()
 	if Input.is_action_just_pressed("toggle_lights"):
-		work_lights_enabled = not work_lights_enabled
-		for light in vehicle_lights:
-			light.visible = work_lights_enabled
-		_update_vehicle_status()
+		_toggle_work_lights()
 	if Input.is_action_just_pressed("switch_vehicle"):
 		_switch_active_vehicle()
 	var input_dir := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
@@ -1166,6 +1172,9 @@ func _create_asset_yard() -> void:
 
 	for item in machines:
 		var model_path: String = item["path"]
+		if not ResourceLoader.exists(model_path):
+			push_warning("Modelo 3D não encontrado: " + model_path)
+			continue
 		var packed_model := load(model_path) as PackedScene
 		if packed_model == null:
 			push_warning("Modelo 3D não encontrado: " + model_path)
