@@ -31,7 +31,7 @@ func _run_physics_smoke_test() -> void:
 		push_error("SMOKE_TEST_FAIL: fall recovery was triggered")
 		quit(1)
 		return
-	if scene.get("vehicle_lights").size() != 4:
+	if scene.get("vehicle_lights").size() != 6:
 		push_error("SMOKE_TEST_FAIL: both vehicles must have functional headlights")
 		quit(1)
 		return
@@ -41,7 +41,7 @@ func _run_physics_smoke_test() -> void:
 		quit(1)
 		return
 	var lights: Array = scene.get("vehicle_lights")
-	if not (lights[0] as SpotLight3D).visible or not (lights[3] as SpotLight3D).visible:
+	if not (lights[0] as SpotLight3D).visible or not (lights[5] as SpotLight3D).visible:
 		push_error("SMOKE_TEST_FAIL: headlight nodes did not become visible")
 		quit(1)
 		return
