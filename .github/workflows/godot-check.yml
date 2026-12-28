@@ -18,6 +18,16 @@ jobs:
           wget -q https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip -O godot.zip
           unzip -q godot.zip -d godot-bin
           chmod +x godot-bin/Godot_v4.3-stable_linux.x86_64
+      - name: Download free machinery models
+        run: |
+          mkdir -p assets/mint_machinery
+          cd assets/mint_machinery
+          for model in yellow-excavator bulldozer dump-truck wheel-loader backhoe-loader bucket-wheel-excavator concrete-mixer-truck crawler-crane; do
+            curl --fail --location --retry 3 --retry-delay 2 "https://mint.gg/free-3d-models/download/${model}.glb" -o "${model}.glb"
+            test -s "${model}.glb"
+          done
+          cd ../..
+          du -sh assets/mint_machinery
       - name: Import and validate project scripts
         run: |
           set -o pipefail
