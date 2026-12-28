@@ -297,10 +297,12 @@ func _animate_truck_soil_fall() -> void:
 		material.albedo_color = Color(0.30, 0.19, 0.10)
 		material.roughness = 1.0
 		clump.material_override = material
-		add_child(clump)		clump.global_position = start_position + Vector3(sin(float(i) * 1.9) * 0.5, 0.0, 0.0)
+		add_child(clump)
+		clump.global_position = start_position + Vector3(sin(float(i) * 1.9) * 0.5, 0.0, 0.0)
 		var landing := Vector3(3.0 + sin(float(i) * 1.3) * 0.9, 0.2, -10.0 + cos(float(i) * 1.5) * 0.7)
 		var tween := create_tween()
-		tween.tween_property(clump, "global_position", landing, 0.65 + float(i % 4) * 0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)		tween.parallel().tween_property(clump, "scale", Vector3.ZERO, 0.7)
+		tween.tween_property(clump, "global_position", landing, 0.65 + float(i % 4) * 0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tween.parallel().tween_property(clump, "scale", Vector3.ZERO, 0.7)
 		tween.tween_callback(clump.queue_free)
 
 func _update_mission_progress() -> void:
@@ -596,7 +598,8 @@ func _create_operator_character() -> void:
 	operator_root = Node3D.new()
 	operator_root.name = "CabinOperator"
 	operator_root.position = Vector3(0.0, 0.82, -0.05)
-	cabin.add_child(operator_root)	operator_body = _make_box("OperatorHiVisJacket", Vector3(0.48, 0.68, 0.34), Color(0.92, 0.39, 0.06))
+	cabin.add_child(operator_root)
+	operator_body = _make_box("OperatorHiVisJacket", Vector3(0.48, 0.68, 0.34), Color(0.92, 0.39, 0.06))
 	operator_body.position = Vector3(0.0, 0.0, 0.0)
 	operator_root.add_child(operator_body)
 	var neck := _make_cylinder("OperatorNeck", 0.09, 0.12, Color(0.63, 0.43, 0.31))
@@ -618,7 +621,8 @@ func _create_operator_character() -> void:
 	operator_root.add_child(helmet)
 	for side in [-1.0, 1.0]:
 		var arm := _make_box("OperatorArm", Vector3(0.15, 0.48, 0.16), Color(0.88, 0.36, 0.05))
-		arm.position = Vector3(side * 0.31, -0.02, -0.12)		arm.rotation.z = side * -0.28
+		arm.position = Vector3(side * 0.31, -0.02, -0.12)
+		arm.rotation.z = side * -0.28
 		operator_root.add_child(arm)
 		var glove := _make_box("OperatorGlove", Vector3(0.16, 0.13, 0.16), Color(0.12, 0.13, 0.12))
 		glove.position = Vector3(side * 0.37, -0.24, -0.28)
@@ -896,6 +900,7 @@ func _add_mobile_button(parent: Control, caption: String, action_name: String, b
 	button.button_down.connect(func(): Input.action_press(action_name))
 	button.button_up.connect(func(): Input.action_release(action_name))
 	parent.add_child(button)
+
 func _create_site_props() -> void:
 	var road_material := Color(0.16, 0.17, 0.16)
 	var road_a := _make_box("MainServiceRoad", Vector3(240, 0.07, 8), road_material)
@@ -924,7 +929,8 @@ func _create_site_props() -> void:
 		mound.mesh = mound_mesh
 		var dirt := StandardMaterial3D.new()
 		dirt.albedo_color = Color(0.32 + float(i % 3) * 0.025, 0.25, 0.16)
-		dirt.roughness = 1.0		mound.material_override = dirt
+		dirt.roughness = 1.0
+		mound.material_override = dirt
 		mound.position = Vector3(-105.0 + float(i) * 19.0, 0.25, 92.0 if i % 2 == 0 else -92.0)
 		mound.scale = Vector3(1.5, 0.55, 1.0)
 		add_child(mound)
