@@ -41,8 +41,10 @@ func _run_physics_smoke_test() -> void:
 		push_error("SMOKE_TEST_FAIL: headlight toggle did not activate")
 		quit(1)
 		return
+	Input.action_release("toggle_lights")
 	Input.action_press("toggle_lights")
 	await physics_frame
+	Input.action_release("toggle_lights")
 	var start_position := machine.global_position
 	scene.set("engine_running", false)
 	Input.action_press("move_forward")
