@@ -1323,7 +1323,7 @@ func _show_main_menu() -> void:
 	_add_menu_button("MAPAS", Callable(self, "_show_map_menu"))
 	_add_menu_button("CONFIGURAÇÕES", Callable(self, "_show_settings_menu"))
 	var footer := Label.new()
-	footer.text = "ANDROID 0.9.27  •  ACESSO ANTECIPADO"
+	footer.text = "ANDROID 0.9.28  •  ACESSO ANTECIPADO"
 	footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	footer.add_theme_font_size_override("font_size", 11)
 	footer.add_theme_color_override("font_color", Color(0.58, 0.65, 0.59))
@@ -2390,6 +2390,20 @@ func _switch_active_vehicle() -> void:
 	_update_engine_audio()
 
 
+func _clean_empty_model_mesh_nodes(model_root: Node3D) -> bool:
+	if model_root is MeshInstance3D and (model_root as MeshInstance3D).mesh == null:
+		return false
+	var mesh_nodes := model_root.find_children("*", "MeshInstance3D", true, false)
+	for mesh_node in mesh_nodes:
+		var mesh_instance := mesh_node as MeshInstance3D
+		if mesh_instance.mesh != null:
+			continue
+		if mesh_instance.get_child_count() == 0:
+			mesh_instance.free()
+		else:
+			mesh_instance.visible = false
+	return true
+
 func _attach_playable_model(target: CharacterBody3D, model_path: String, target_length: float, hide_procedural_parts: Array) -> void:
 	# Modelo importado visual; colisão e mecanismos articulados continuam no veículo.
 	if not ResourceLoader.exists(model_path):
@@ -2402,6 +2416,10 @@ func _attach_playable_model(target: CharacterBody3D, model_path: String, target_
 	var imported_scene := packed.instantiate() as Node3D
 	if imported_scene == null:
 		push_warning("Modelo jogável não é Node3D: " + model_path)
+		return
+	if not _clean_empty_model_mesh_nodes(imported_scene):
+		imported_scene.free()
+		push_warning("Modelo jogável sem malhas renderizáveis: " + model_path)
 		return
 	var bounds := _measure_model_bounds(imported_scene, imported_scene, Transform3D.IDENTITY)
 	if bounds.size.length() < 0.01:
@@ -2577,6 +2595,10 @@ func _create_asset_yard() -> void:
 		var model := packed_model.instantiate() as Node3D
 		if model == null:
 			push_warning("Não foi possível instanciar: " + model_path)
+			continue
+		if not _clean_empty_model_mesh_nodes(model):
+			model.free()
+			push_warning("Modelo de exposição sem malhas renderizáveis: " + model_path)
 			continue
 		model.position = item["position"]
 		model.scale = Vector3.ONE * float(item["scale"])
