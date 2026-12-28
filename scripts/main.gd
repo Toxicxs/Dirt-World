@@ -8,6 +8,16 @@ var vehicle: CharacterBody3D
 var excavator_vehicle: CharacterBody3D
 var dump_truck: CharacterBody3D
 var bulldozer: CharacterBody3D
+var wheel_loader: CharacterBody3D
+var loader_arm: Node3D
+var loader_bucket: Node3D
+var loader_soil: MeshInstance3D
+var loader_wheels: Array[MeshInstance3D] = []
+var loader_arm_angle := 0.0
+var loader_bucket_angle := 0.0
+var loader_load := 0.0
+var loader_capacity := 5.5
+var transfer_source: CharacterBody3D
 var dozer_blade_pivot: Node3D
 var dozer_blade_angle := 0.0
 var dozer_track_parts: Array[MeshInstance3D] = []
@@ -85,6 +95,7 @@ func _ready() -> void:
 	_create_vehicle()
 	_create_dump_truck()
 	_create_bulldozer()
+	_create_wheel_loader()
 	_create_camera()
 	_create_hud()
 	_create_title_screen()
@@ -95,7 +106,7 @@ func _configure_mobile_actions() -> void:
 		"move_left", "move_right", "move_forward", "move_back",
 		"cabin_left", "cabin_right", "boom_up", "boom_down",
 		"arm_up", "arm_down", "bucket_curl", "bucket_dump",
-		"camera_left", "camera_right", "camera_zoom_in", "camera_zoom_out", "dig_ground", "unload_soil", "switch_vehicle", "truck_bed_up", "truck_bed_down", "toggle_engine", "toggle_lights", "dozer_blade_lower", "dozer_blade_raise", "dozer_grade"
+		"camera_left", "camera_right", "camera_zoom_in", "camera_zoom_out", "dig_ground", "unload_soil", "switch_vehicle", "truck_bed_up", "truck_bed_down", "toggle_engine", "toggle_lights", "dozer_blade_lower", "dozer_blade_raise", "dozer_grade", "loader_arm_up", "loader_arm_down", "loader_bucket_curl", "loader_bucket_dump", "loader_scoop"
 	]
 	for action_name in mobile_actions:
 		if not InputMap.has_action(action_name):
@@ -244,17 +255,25 @@ func _dig_terrain(delta: float) -> void:
 func _try_unload_soil() -> void:
 	if unload_in_progress:
 		return
-	if vehicle == excavator_vehicle:
-		if bucket_load <= 0.0:
+	if vehicle == excavator_vehicle or vehicle == wheel_loader:
+		var source_load := bucket_load if vehicle == excavator_vehicle else loader_load
+		if source_load <= 0.0:
 			return
 		var distance_to_truck := Vector2(vehicle.global_position.x - dump_truck.global_position.x, vehicle.global_position.z - dump_truck.global_position.z).length()
 		if distance_to_truck > 7.0 or truck_load >= truck_capacity:
 			return
 		unload_in_progress = true
+		transfer_source = vehicle
 		var transfer_tween := create_tween()
-		transfer_tween.tween_property(bucket_pivot, "rotation:x", bucket_pivot.rotation.x - 0.78, 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		if vehicle == excavator_vehicle:
+			transfer_tween.tween_property(bucket_pivot, "rotation:x", bucket_pivot.rotation.x - 0.78, 0.45)
+		else:
+			transfer_tween.tween_property(loader_bucket, "rotation:x", loader_bucket.rotation.x - 0.82, 0.45)
 		transfer_tween.tween_callback(_finish_load_truck)
-		transfer_tween.tween_property(bucket_pivot, "rotation:x", bucket_pivot.rotation.x, 0.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		if vehicle == excavator_vehicle:
+			transfer_tween.tween_property(bucket_pivot, "rotation:x", bucket_pivot.rotation.x, 0.4)
+		else:
+			transfer_tween.tween_property(loader_bucket, "rotation:x", loader_bucket.rotation.x, 0.4)
 	else:
 		var delivery_point := Vector3(3.0, 0.0, -13.0)
 		var distance_to_delivery := Vector2(vehicle.global_position.x - delivery_point.x, vehicle.global_position.z - delivery_point.z).length()
@@ -271,8 +290,12 @@ func _try_unload_soil() -> void:
 		)
 
 func _finish_load_truck() -> void:
-	var transferred := minf(bucket_load, truck_capacity - truck_load)
-	bucket_load -= transferred
+	var source_load := bucket_load if transfer_source == excavator_vehicle else loader_load
+	var transferred := minf(source_load, truck_capacity - truck_load)
+	if transfer_source == excavator_vehicle:
+		bucket_load -= transferred
+	else:
+		loader_load -= transferred
 	truck_load += transferred
 	truck_cargo_visual.visible = truck_load > 0.01
 	truck_cargo_visual.scale = Vector3(1.0, 0.15 + 0.85 * truck_load / truck_capacity, 1.0)
@@ -280,6 +303,7 @@ func _finish_load_truck() -> void:
 	unload_in_progress = false
 	_refresh_soil_visuals()
 	_update_soil_hud()
+	transfer_source = null
 
 func _finish_truck_delivery() -> void:
 	var delivered_now := truck_load
@@ -347,13 +371,17 @@ func _refresh_soil_visuals() -> void:
 		bucket_soil_visual.visible = fill > 0.01
 		bucket_soil_visual.scale = Vector3(0.72, maxf(0.05, fill), 0.58)
 		bucket_soil_visual.position.y = -0.19 + fill * 0.13
+	if loader_soil != null:
+		var loader_fill := clampf(loader_load / loader_capacity, 0.0, 1.0)
+		loader_soil.visible = loader_fill > 0.01
+		loader_soil.scale.y = maxf(0.05, loader_fill)
 	if delivered_pile != null:
 		var pile_fill := clampf(delivered_soil / 30.0, 0.0, 1.0)
 		delivered_pile.scale = Vector3(0.4 + pile_fill * 1.4, 0.08 + pile_fill * 0.75, 0.4 + pile_fill * 1.2)
 
 func _update_soil_hud() -> void:
 	if soil_label != null:
-		soil_label.text = "ESCAVADEIRA: %.1f / %.1f m³ | CAMINHÃO: %.1f / %.1f m³\nENTREGUE: %.1f m³ | ESCAVADO: %.1f m³" % [bucket_load, bucket_capacity, truck_load, truck_capacity, delivered_soil, excavated_soil]
+		soil_label.text = "ESCAVADEIRA: %.1f / %.1f | PÁ: %.1f / %.1f m³\nCAMINHÃO: %.1f / %.1f m³ | ENTREGUE: %.1f m³" % [bucket_load, bucket_capacity, loader_load, loader_capacity, truck_load, truck_capacity, delivered_soil]
 	if mission_label != null:
 		if mission_index < MISSION_TARGETS.size():
 			var target := float(MISSION_TARGETS[mission_index])
@@ -686,6 +714,114 @@ func _grade_terrain(delta: float) -> void:
 		_rebuild_terrain_mesh()
 		dozer_grade_timer = 0.3
 
+func _create_wheel_loader() -> void:
+	wheel_loader = CharacterBody3D.new()
+	wheel_loader.name = "PlayableWheelLoader"
+	wheel_loader.position = Vector3(14.0, _terrain_height(14.0, -5.0) + 0.95, -5.0)
+	wheel_loader.floor_snap_length = 0.65
+	wheel_loader.floor_max_angle = deg_to_rad(48.0)
+	var chassis := _make_box("LoaderChassis", Vector3(2.1, 0.6, 3.3), Color(0.14, 0.15, 0.14))
+	chassis.position.y = -0.22
+	wheel_loader.add_child(chassis)
+	var hood := _make_box("LoaderEngineHood", Vector3(1.8, 1.0, 1.25), MACHINE_YELLOW)
+	hood.position = Vector3(0.0, 0.55, 0.75)
+	wheel_loader.add_child(hood)
+	var cab := _make_box("LoaderCabin", Vector3(1.75, 1.65, 1.6), Color(0.82, 0.55, 0.06))
+	cab.position = Vector3(0.0, 1.15, -0.4)
+	wheel_loader.add_child(cab)
+	var glass := _make_box("LoaderWindshield", Vector3(1.45, 1.0, 0.05), Color(0.12, 0.25, 0.29))
+	glass.position = Vector3(0.0, 1.3, -1.22)
+	wheel_loader.add_child(glass)
+	var roof := _make_box("LoaderRoof", Vector3(1.9, 0.16, 1.7), MACHINE_YELLOW)
+	roof.position = Vector3(0.0, 2.0, -0.4)
+	wheel_loader.add_child(roof)
+	for side in [-1.0, 1.0]:
+		for z in [-1.05, 1.05]:
+			var tire := _make_cylinder("LoaderTire", 0.58, 0.42, Color(0.055, 0.06, 0.055))
+			tire.position = Vector3(side * 1.08, -0.28, z)
+			tire.rotation.z = PI / 2.0
+			wheel_loader.add_child(tire)
+			loader_wheels.append(tire)
+			var hub := _make_cylinder("LoaderHub", 0.22, 0.44, Color(0.48, 0.49, 0.46))
+			hub.position = Vector3(side * 1.09, -0.28, z)
+			hub.rotation.z = PI / 2.0
+			wheel_loader.add_child(hub)
+		var lift := _make_box("LoaderLiftArm", Vector3(0.22, 0.28, 2.2), MACHINE_YELLOW)
+		lift.position = Vector3(side * 0.92, 0.35, -1.5)
+		wheel_loader.add_child(lift)
+		var ram := _make_cylinder("LoaderHydraulicRam", 0.09, 1.0, Color(0.72, 0.74, 0.72))
+		ram.position = Vector3(side * 0.82, 0.45, -1.05)
+		ram.rotation.x = PI / 2.0
+		wheel_loader.add_child(ram)
+	loader_arm = Node3D.new()
+	loader_arm.name = "LoaderArmPivot"
+	loader_arm.position = Vector3(0.0, 0.62, -1.3)
+	wheel_loader.add_child(loader_arm)
+	loader_bucket = Node3D.new()
+	loader_bucket.name = "LoaderBucketPivot"
+	loader_bucket.position = Vector3(0.0, 0.0, -2.25)
+	loader_arm.add_child(loader_bucket)
+	var back := _make_box("LoaderBucketBack", Vector3(1.55, 0.72, 0.16), Color(0.34, 0.36, 0.35))
+	back.position = Vector3(0.0, -0.28, -0.08)
+	loader_bucket.add_child(back)
+	var floor := _make_box("LoaderBucketFloor", Vector3(1.62, 0.14, 0.92), Color(0.3, 0.32, 0.31))
+	floor.position = Vector3(0.0, -0.62, -0.48)
+	loader_bucket.add_child(floor)
+	for side in [-1.0, 1.0]:
+		var wall := _make_box("LoaderBucketSide", Vector3(0.14, 0.7, 0.88), Color(0.38, 0.4, 0.39))
+		wall.position = Vector3(side * 0.78, -0.3, -0.48)
+		loader_bucket.add_child(wall)
+	for i in range(6):
+		var tooth := _make_box("LoaderTooth", Vector3(0.16, 0.12, 0.34), Color(0.16, 0.17, 0.17))
+		tooth.position = Vector3(-0.68 + float(i) * 0.27, -0.68, -0.98)
+		loader_bucket.add_child(tooth)
+	loader_soil = _make_box("LoaderBucketSoil", Vector3(1.3, 0.2, 0.7), Color(0.3, 0.19, 0.1))
+	loader_soil.position = Vector3(0.0, -0.2, -0.48)
+	loader_soil.visible = false
+	loader_bucket.add_child(loader_soil)
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(2.7, 2.2, 4.3)
+	collision.shape = shape
+	collision.position.y = 0.05
+	wheel_loader.add_child(collision)
+	add_child(wheel_loader)
+	_create_vehicle_lights(wheel_loader)
+
+func _loader_scoop_terrain(delta: float) -> void:
+	if loader_load >= loader_capacity or loader_arm_angle > -0.02 or loader_bucket_angle < 0.12:
+		return
+	terrain_rebuild_timer = maxf(0.0, terrain_rebuild_timer - delta)
+	if terrain_rebuild_timer > 0.0:
+		return
+	var lip := terrain_body.to_local(loader_bucket.to_global(Vector3(0.0, -0.66, -0.98)))
+	var gx := clampi(int(round((lip.x + WORLD_SIZE * 0.5) / terrain_step)), 1, terrain_resolution - 2)
+	var gz := clampi(int(round((lip.z + WORLD_SIZE * 0.5) / terrain_step)), 1, terrain_resolution - 2)
+	var ground_y: float = terrain_heights[gz * terrain_resolution + gx]
+	if lip.y > ground_y + 1.0 or lip.y < ground_y - 0.8:
+		return
+	var removed := 0.0
+	for z in range(maxi(1, gz - 2), mini(terrain_resolution - 1, gz + 3)):
+		for x in range(maxi(1, gx - 3), mini(terrain_resolution - 1, gx + 4)):
+			var dist := Vector2(float(x - gx) * 0.75, float(z - gz)).length()
+			if dist > 2.8:
+				continue
+			var idx := z * terrain_resolution + x
+			var old_h: float = terrain_heights[idx]
+			var new_h := maxf(-2.5, old_h - 0.11 * (1.0 - dist / 3.0))
+			removed += old_h - new_h
+			terrain_heights[idx] = new_h
+	if removed > 0.001:
+		var amount := minf(removed * 0.045, loader_capacity - loader_load)
+		loader_load += amount
+		excavated_soil += amount
+		loader_soil.visible = loader_load > 0.01
+		loader_soil.scale.y = maxf(0.05, loader_load / loader_capacity)
+		_refresh_soil_visuals()
+		_update_soil_hud()
+		_rebuild_terrain_mesh()
+		terrain_rebuild_timer = 0.28
+
 func _create_operator_character() -> void:
 	operator_root = Node3D.new()
 	operator_root.name = "CabinOperator"
@@ -836,7 +972,7 @@ func _add_menu_button(caption: String, callback: Callable, highlighted: bool = f
 func _show_main_menu() -> void:
 	_clear_menu_content()
 	_add_menu_heading("DIRT WORLD", "SIMULADOR DE MÁQUINAS PESADAS\nEscolha uma área para continuar.")
-	var selected_name := "ESCAVADEIRA" if selected_start_vehicle == "excavator" else ("CAMINHÃO BASCULANTE" if selected_start_vehicle == "truck" else "TRATOR DE ESTEIRAS")
+	var selected_name := {"excavator":"ESCAVADEIRA", "truck":"CAMINHÃO BASCULANTE", "bulldozer":"TRATOR DE ESTEIRAS", "wheel_loader":"PÁ-CARREGADEIRA"}.get(selected_start_vehicle, "ESCAVADEIRA")
 	var selection := Label.new()
 	selection.text = "VEÍCULO INICIAL: " + selected_name
 	selection.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -859,9 +995,11 @@ func _show_garage_menu() -> void:
 	var excavator_text := "✓ ESCAVADEIRA" if selected_start_vehicle == "excavator" else "ESCAVADEIRA"
 	var truck_text := "✓ CAMINHÃO BASCULANTE" if selected_start_vehicle == "truck" else "CAMINHÃO BASCULANTE"
 	var dozer_text := "✓ TRATOR DE ESTEIRAS" if selected_start_vehicle == "bulldozer" else "TRATOR DE ESTEIRAS"
+	var loader_text := "✓ PÁ-CARREGADEIRA" if selected_start_vehicle == "wheel_loader" else "PÁ-CARREGADEIRA"
 	_add_menu_button(excavator_text, Callable(self, "_choose_start_vehicle").bind("excavator"), selected_start_vehicle == "excavator")
 	_add_menu_button(truck_text, Callable(self, "_choose_start_vehicle").bind("truck"), selected_start_vehicle == "truck")
 	_add_menu_button(dozer_text, Callable(self, "_choose_start_vehicle").bind("bulldozer"), selected_start_vehicle == "bulldozer")
+	_add_menu_button(loader_text, Callable(self, "_choose_start_vehicle").bind("wheel_loader"), selected_start_vehicle == "wheel_loader")
 	_add_menu_button("VOLTAR", Callable(self, "_show_main_menu"))
 
 func _choose_start_vehicle(vehicle_id: String) -> void:
@@ -902,10 +1040,16 @@ func _start_game() -> void:
 	if game_started:
 		return
 	game_started = true
-	if selected_start_vehicle == "truck" and vehicle == excavator_vehicle:
-		_switch_active_vehicle()
-	elif selected_start_vehicle == "bulldozer" and vehicle == excavator_vehicle:
-		_switch_active_vehicle()
+	var target_vehicle: CharacterBody3D = excavator_vehicle
+	if selected_start_vehicle == "truck":
+		target_vehicle = dump_truck
+	elif selected_start_vehicle == "bulldozer":
+		target_vehicle = bulldozer
+	elif selected_start_vehicle == "wheel_loader":
+		target_vehicle = wheel_loader
+	for i in range(4):
+		if vehicle == target_vehicle:
+			break
 		_switch_active_vehicle()
 	if title_overlay != null and is_instance_valid(title_overlay):
 		title_overlay.hide()
@@ -923,7 +1067,7 @@ func _create_hud() -> void:
 	panel.position = Vector2(16, 16)
 	panel.custom_minimum_size = Vector2(310, 122)
 	var label := Label.new()
-	label.text = "DIRT WORLD  |  ANDROID 0.7.0\nEscavadeira: cave e carregue o caminhão.\nCaminhão: transporte e descarregue a terra.\nTrator: abaixe a lâmina e use NIVELAR para preparar o terreno."
+	label.text = "DIRT WORLD  |  ANDROID 0.8.0\nEscavadeira: cave e carregue o caminhão.\nPá-carregadeira: recolha terra e carregue o caminhão.\nTrator: nivele o terreno; caminhão: transporte."
 	label.add_theme_font_size_override("font_size", 14)
 	panel.add_child(label)
 	root.add_child(panel)
@@ -965,7 +1109,8 @@ func _create_hud() -> void:
 		["LANÇA +", "boom_up"], ["LANÇA -", "boom_down"], ["BRAÇO +", "arm_up"], ["BRAÇO -", "arm_down"],
 		["FECHAR", "bucket_curl"], ["ABRIR", "bucket_dump"], ["CAVAR", "dig_ground"], ["CARREGAR / DESCARREGAR", "unload_soil"],
 		["ZOOM +", "camera_zoom_in"], ["ZOOM -", "camera_zoom_out"],
-		["LÂMINA ↓", "dozer_blade_lower"], ["LÂMINA ↑", "dozer_blade_raise"], ["NIVELAR", "dozer_grade"]
+		["LÂMINA ↓", "dozer_blade_lower"], ["LÂMINA ↑", "dozer_blade_raise"], ["NIVELAR", "dozer_grade"],
+		["BRAÇO PÁ +", "loader_arm_up"], ["BRAÇO PÁ -", "loader_arm_down"], ["FECHAR PÁ", "loader_bucket_curl"], ["ABRIR PÁ", "loader_bucket_dump"], ["RECOLHER", "loader_scoop"]
 	]
 	for i in range(controls.size()):
 		var row_index := int(i / 4)
@@ -1156,7 +1301,7 @@ func _physics_process(delta: float) -> void:
 	if not engine_running:
 		input_dir = Vector2.ZERO
 	var forward_input := -input_dir.y
-	var active_speed := move_speed if vehicle == excavator_vehicle else (6.5 if vehicle == bulldozer else 8.0)
+	var active_speed := move_speed if vehicle == excavator_vehicle else (6.5 if vehicle == bulldozer else (7.0 if vehicle == wheel_loader else 8.0))
 	if vehicle == excavator_vehicle or vehicle == bulldozer:
 		# Direção diferencial das esteiras.
 		if absf(input_dir.x) > 0.05:
@@ -1179,6 +1324,10 @@ func _physics_process(delta: float) -> void:
 		var wheel_spin := forward_input * active_speed * delta / 0.53
 		for wheel in truck_wheel_parts:
 			wheel.rotate_x(wheel_spin)
+	elif vehicle == wheel_loader:
+		var loader_spin := forward_input * active_speed * delta / 0.48
+		for wheel in loader_wheels:
+			wheel.rotate_x(loader_spin)
 	if not vehicle.is_on_floor():
 		vehicle.velocity.y -= 24.0 * delta
 	else:
@@ -1190,6 +1339,23 @@ func _physics_process(delta: float) -> void:
 		_dig_terrain(delta)
 		if engine_running and Input.is_action_just_pressed("unload_soil"):
 			_try_unload_soil()
+	elif vehicle == wheel_loader:
+		if engine_running and Input.is_action_pressed("loader_arm_up"):
+			loader_arm_angle = minf(loader_arm_angle + delta * 0.48, 0.62)
+		if engine_running and Input.is_action_pressed("loader_arm_down"):
+			loader_arm_angle = maxf(loader_arm_angle - delta * 0.48, -0.42)
+		if engine_running and Input.is_action_pressed("loader_bucket_curl"):
+			loader_bucket_angle = minf(loader_bucket_angle + delta * 0.72, 0.78)
+		if engine_running and Input.is_action_pressed("loader_bucket_dump"):
+			loader_bucket_angle = maxf(loader_bucket_angle - delta * 0.72, -0.85)
+		loader_arm.rotation.x = loader_arm_angle
+		loader_bucket.rotation.x = loader_bucket_angle
+		if engine_running and Input.is_action_pressed("loader_scoop"):
+			_loader_scoop_terrain(delta)
+		dust_cooldown = maxf(0.0, dust_cooldown - delta)
+		if Vector2(vehicle.velocity.x, vehicle.velocity.z).length() > 0.4 and dust_cooldown <= 0.0:
+			_spawn_dust_puff()
+			dust_cooldown = 0.3
 	elif vehicle == dump_truck:
 		dust_cooldown = maxf(0.0, dust_cooldown - delta)
 		var truck_motion := Vector2(vehicle.velocity.x, vehicle.velocity.z).length()
@@ -1259,6 +1425,9 @@ func _switch_active_vehicle() -> void:
 	elif vehicle == dump_truck:
 		vehicle = bulldozer
 		mission_label.text = "VEÍCULO: TRATOR DE ESTEIRAS\nAbaixe a lâmina e mantenha NIVELAR pressionado"
+	elif vehicle == bulldozer:
+		vehicle = wheel_loader
+		mission_label.text = "VEÍCULO: PÁ-CARREGADEIRA\nUse braço hidráulico, caçamba e RECOLHER"
 	else:
 		vehicle = excavator_vehicle
 		mission_label.text = "VEÍCULO: ESCAVADEIRA\nUse lança, braço, caçamba e CAVAR"

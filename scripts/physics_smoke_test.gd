@@ -31,8 +31,8 @@ func _run_physics_smoke_test() -> void:
 		push_error("SMOKE_TEST_FAIL: fall recovery was triggered")
 		quit(1)
 		return
-	if scene.get("vehicle_lights").size() != 6:
-		push_error("SMOKE_TEST_FAIL: both vehicles must have functional headlights")
+	if scene.get("vehicle_lights").size() != 8:
+		push_error("SMOKE_TEST_FAIL: all four vehicles must have headlights")
 		quit(1)
 		return
 	scene.call("_toggle_work_lights")
@@ -41,7 +41,7 @@ func _run_physics_smoke_test() -> void:
 		quit(1)
 		return
 	var lights: Array = scene.get("vehicle_lights")
-	if not (lights[0] as SpotLight3D).visible or not (lights[5] as SpotLight3D).visible:
+	if not (lights[0] as SpotLight3D).visible or not (lights[7] as SpotLight3D).visible:
 		push_error("SMOKE_TEST_FAIL: headlight nodes did not become visible")
 		quit(1)
 		return
@@ -81,6 +81,11 @@ func _run_physics_smoke_test() -> void:
 	var dozer := scene.get_node_or_null("PlayableBulldozer") as CharacterBody3D
 	if dozer == null or dozer.get_node_or_null("DozerBladePivot") == null:
 		push_error("SMOKE_TEST_FAIL: playable bulldozer or articulated blade missing")
+		quit(1)
+		return
+	var loader := scene.get_node_or_null("PlayableWheelLoader") as CharacterBody3D
+	if loader == null or loader.get_node_or_null("LoaderArmPivot/LoaderBucketPivot") == null or scene.get("loader_wheels").size() != 4:
+		push_error("SMOKE_TEST_FAIL: wheel loader or articulation/wheels missing")
 		quit(1)
 		return
 	var truck := scene.get_node_or_null("PlayableDumpTruck") as CharacterBody3D
@@ -145,6 +150,30 @@ func _run_physics_smoke_test() -> void:
 		quit(1)
 		return
 	scene.call("_switch_active_vehicle")
+	if scene.get("vehicle") != loader:
+		push_error("SMOKE_TEST_FAIL: wheel loader switch failed")
+		quit(1)
+		return
+	var arm_before := float(scene.get("loader_arm_angle"))
+	Input.action_press("loader_arm_up")
+	for frame in range(30):
+		await physics_frame
+	Input.action_release("loader_arm_up")
+	if float(scene.get("loader_arm_angle")) <= arm_before:
+		push_error("SMOKE_TEST_FAIL: loader hydraulic arm did not lift")
+		quit(1)
+		return
+	var loader_start := loader.global_position
+	var wheel_before := (scene.get("loader_wheels")[0] as MeshInstance3D).rotation.x
+	Input.action_press("move_forward")
+	for frame in range(24):
+		await physics_frame
+	Input.action_release("move_forward")
+	if loader.global_position.distance_to(loader_start) < 0.15 or absf((scene.get("loader_wheels")[0] as MeshInstance3D).rotation.x - wheel_before) < 0.05:
+		push_error("SMOKE_TEST_FAIL: loader drive or wheel animation failed")
+		quit(1)
+		return
+	scene.call("_switch_active_vehicle")
 	if scene.get("vehicle") != machine:
 		push_error("SMOKE_TEST_FAIL: vehicle switching did not return to excavator")
 		quit(1)
@@ -167,5 +196,5 @@ func _run_physics_smoke_test() -> void:
 		push_error("SMOKE_TEST_FAIL: truck did not deliver transported soil")
 		quit(1)
 		return
-	print("SMOKE_TEST_PASS: terrain, excavator, engine lockout, headlights, three vehicle switching, bulldozer blade and drive, truck loading and soil delivery verified at y=", machine.global_position.y)
+	print("SMOKE_TEST_PASS: terrain, excavator, engine lockout, headlights, four vehicle switching, bulldozer blade and wheel loader hydraulics and drive, truck loading and soil delivery verified at y=", machine.global_position.y)
 	quit(0)
