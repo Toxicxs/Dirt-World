@@ -434,6 +434,24 @@ func _run_physics_smoke_test() -> void:
 		push_error("SMOKE_TEST_FAIL: save/load did not restore vehicle position and deformed terrain")
 		quit(1)
 		return
+	scene.call("_toggle_rain")
+	if not bool(scene.get("rain_enabled")) or not (scene.get("rain_particles") as GPUParticles3D).emitting:
+		push_error("SMOKE_TEST_FAIL: rain weather toggle did not start particle system")
+		quit(1)
+		return
+	scene.call("_update_weather", 1.0)
+	if float(scene.get("terrain_wetness")) <= 0.0 or (scene.get("terrain_material") as StandardMaterial3D).roughness >= 1.0:
+		push_error("SMOKE_TEST_FAIL: rain did not wet and darken terrain material")
+		quit(1)
+		return
+	var old_time := float(scene.get("world_time_hours"))
+	scene.call("_update_day_cycle", 1.0)
+	if float(scene.get("world_time_hours")) <= old_time or scene.get("sun_light") == null:
+		push_error("SMOKE_TEST_FAIL: dynamic day/night cycle did not advance")
+		quit(1)
+		return
+	scene.call("_toggle_rain")
+	print("SMOKE_TEST_WEATHER_PASS: rain particles, wet terrain response and day/night cycle verified")
 	print("SMOKE_TEST_SAVE_PASS: vehicle positions, terrain deformation and cargo progress persistence verified")
 	print("SMOKE_TEST_HYDRAULICS_PASS: excavator, truck bed, bulldozer blade and wheel loader cylinders verified")
 	print("SMOKE_TEST_AZURITE_PASS: extraction, separate truck cargo and sale reward verified")
