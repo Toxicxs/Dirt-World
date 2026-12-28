@@ -12,6 +12,7 @@ var wheel_loader: CharacterBody3D
 var loader_arm: Node3D
 var loader_bucket: Node3D
 var loader_soil: MeshInstance3D
+var loader_soil_clumps: Array[MeshInstance3D] = []
 var loader_wheels: Array[MeshInstance3D] = []
 var loader_arm_angle := 0.0
 var loader_bucket_angle := 0.0
@@ -386,8 +387,12 @@ func _refresh_soil_visuals() -> void:
 		bucket_soil_visual.position.y = -0.19 + fill * 0.13
 	if loader_soil != null:
 		var loader_fill := clampf(loader_load / loader_capacity, 0.0, 1.0)
-		loader_soil.visible = loader_fill > 0.01
-		loader_soil.scale.y = maxf(0.05, loader_fill)
+		for i in range(loader_soil_clumps.size()):
+			var clump := loader_soil_clumps[i]
+			var reveal_threshold := float(i) * 0.055
+			clump.visible = loader_fill > reveal_threshold + 0.015
+			var mound_scale := 0.72 + loader_fill * 0.42
+			clump.scale = Vector3(mound_scale, 0.55 + loader_fill * 0.55, mound_scale * 1.08)
 	if delivered_pile != null:
 		var pile_fill := clampf(delivered_soil / 30.0, 0.0, 1.0)
 		delivered_pile.scale = Vector3(0.4 + pile_fill * 1.4, 0.08 + pile_fill * 0.75, 0.4 + pile_fill * 1.2)
@@ -788,10 +793,31 @@ func _create_wheel_loader() -> void:
 		var tooth := _make_box("LoaderTooth", Vector3(0.16, 0.12, 0.34), Color(0.16, 0.17, 0.17))
 		tooth.position = Vector3(-0.68 + float(i) * 0.27, -0.68, -0.98)
 		loader_bucket.add_child(tooth)
-	loader_soil = _make_box("LoaderBucketSoil", Vector3(1.3, 0.2, 0.7), Color(0.3, 0.19, 0.1))
-	loader_soil.position = Vector3(0.0, -0.2, -0.48)
-	loader_soil.visible = false
-	loader_bucket.add_child(loader_soil)
+	# Torrões individuais dão volume e silhueta mais natural à terra dentro da pá.
+	var soil_colors := [Color(0.30, 0.18, 0.09), Color(0.36, 0.22, 0.11), Color(0.27, 0.16, 0.08), Color(0.33, 0.20, 0.10)]
+	var soil_positions := [
+		Vector3(0.0, -0.39, -0.46),
+		Vector3(-0.38, -0.43, -0.55), Vector3(0.36, -0.43, -0.54),
+		Vector3(-0.2, -0.40, -0.25), Vector3(0.22, -0.40, -0.27),
+		Vector3(-0.48, -0.47, -0.30), Vector3(0.48, -0.47, -0.32)
+	]
+	for i in range(soil_positions.size()):
+		var clump := MeshInstance3D.new()
+		clump.name = "LoaderSoilClump_%02d" % i
+		var clump_mesh := SphereMesh.new()
+		clump_mesh.radius = 0.24 if i == 0 else 0.18
+		clump_mesh.height = clump_mesh.radius * 1.45
+		clump.mesh = clump_mesh
+		var clump_material := StandardMaterial3D.new()
+		clump_material.albedo_color = soil_colors[i % soil_colors.size()]
+		clump_material.roughness = 1.0
+		clump.material_override = clump_material
+		clump.position = soil_positions[i]
+		clump.scale = Vector3(1.0, 0.65, 1.15)
+		clump.visible = false
+		loader_bucket.add_child(clump)
+		loader_soil_clumps.append(clump)
+	loader_soil = loader_soil_clumps[0]
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(2.7, 2.2, 4.3)
@@ -1080,7 +1106,7 @@ func _create_hud() -> void:
 	panel.position = Vector2(16, 16)
 	panel.custom_minimum_size = Vector2(310, 122)
 	var label := Label.new()
-	label.text = "DIRT WORLD  |  ANDROID 0.8.2\nEscavadeira: cave e carregue o caminhão.\nPá-carregadeira: recolha terra e transfira ao caminhão.\nTrator: nivele o terreno; caminhão: transporte."
+	label.text = "DIRT WORLD  |  ANDROID 0.8.3\nEscavadeira: cave e carregue o caminhão.\nPá-carregadeira: recolha terra e transfira ao caminhão.\nTrator: nivele o terreno; caminhão: transporte."
 	label.add_theme_font_size_override("font_size", 14)
 	panel.add_child(label)
 	root.add_child(panel)

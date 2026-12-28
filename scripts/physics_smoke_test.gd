@@ -186,6 +186,15 @@ func _run_physics_smoke_test() -> void:
 		push_error("SMOKE_TEST_FAIL: wheel loader bucket did not collect terrain")
 		quit(1)
 		return
+	var loader_clumps: Array = scene.get("loader_soil_clumps")
+	var visible_clumps := 0
+	for clump in loader_clumps:
+		if (clump as MeshInstance3D).visible:
+			visible_clumps += 1
+	if loader_clumps.size() < 5 or visible_clumps < 2:
+		push_error("SMOKE_TEST_FAIL: loader bucket soil mound did not render as multiple clumps")
+		quit(1)
+		return
 	# A pá deve conseguir transferir a carga diretamente ao caminhão.
 	truck.global_position = loader.global_position + Vector3(4.0, 0.0, 0.0)
 	scene.call("_try_unload_soil")
