@@ -1323,7 +1323,7 @@ func _show_main_menu() -> void:
 	_add_menu_button("MAPAS", Callable(self, "_show_map_menu"))
 	_add_menu_button("CONFIGURAÇÕES", Callable(self, "_show_settings_menu"))
 	var footer := Label.new()
-	footer.text = "ANDROID 0.9.25  •  ACESSO ANTECIPADO"
+	footer.text = "ANDROID 0.9.26  •  ACESSO ANTECIPADO"
 	footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	footer.add_theme_font_size_override("font_size", 11)
 	footer.add_theme_color_override("font_color", Color(0.58, 0.65, 0.59))
@@ -1715,7 +1715,7 @@ func _create_landscape_details() -> void:
 		trunk.position = Vector3(x, 0.82, z)
 		add_child(trunk)
 		var tree_collision_body := StaticBody3D.new()
-		tree_collision_body.name = "TreeCollisionBody"
+		tree_collision_body.name = "TreeCollisionBody_%02d" % i
 		tree_collision_body.position = Vector3(x, 0.82, z)
 		var tree_collision := CollisionShape3D.new()
 		var tree_shape := CylinderShape3D.new()

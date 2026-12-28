@@ -51,8 +51,8 @@ func _run_physics_smoke_test() -> void:
 		push_error("SMOKE_TEST_FAIL: boulder obstacles do not have collision shapes")
 		quit(1)
 		return
-	var tree_colliders := scene.find_children("TreeCollisionBody", "StaticBody3D", true, false)
-	if tree_colliders.size() < 30:
+	var tree_colliders := scene.find_children("TreeCollisionBody_*", "StaticBody3D", true, false)
+	if tree_colliders.size() < 34:
 		push_error("SMOKE_TEST_FAIL: landscape trees are missing collision bodies")
 		quit(1)
 		return
