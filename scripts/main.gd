@@ -147,6 +147,7 @@ func _ready() -> void:
 	_create_site_props()
 	_create_azurite_deposits()
 	_create_landscape_details()
+	_create_rock_field()
 	_create_asset_yard()
 	_create_vehicle()
 	_create_dump_truck()
@@ -1573,6 +1574,43 @@ func _refresh_azurite_cargo_visuals() -> void:
 	truck_azurite_visual.visible = truck_fill > 0.005
 	truck_azurite_visual.scale = Vector3(0.75, 0.08 + truck_fill * 0.5, 0.65)
 
+func _create_rock_field() -> void:
+	var rock_field := Node3D.new()
+	rock_field.name = "RockField"
+	add_child(rock_field)
+	var rock_colors := [Color(0.34, 0.33, 0.30), Color(0.42, 0.39, 0.34), Color(0.29, 0.30, 0.29), Color(0.48, 0.43, 0.36)]
+	for i in range(22):
+		var angle := TAU * float(i) / 22.0
+		var radius_from_mine := 13.5 + float(i % 4) * 2.0
+		var x := -58.0 + cos(angle) * radius_from_mine
+		var z := 46.0 + sin(angle) * radius_from_mine
+		var rock_radius := 0.55 + float(i % 4) * 0.18
+		var body := StaticBody3D.new()
+		body.name = "MineBoulder_%02d" % i
+		body.position = Vector3(x, _terrain_height(x, z) + rock_radius * 0.38, z)
+		var rock := MeshInstance3D.new()
+		rock.name = "WeatheredBoulderMesh"
+		var rock_mesh := SphereMesh.new()
+		rock_mesh.radius = rock_radius
+		rock_mesh.height = rock_radius * 1.55
+		rock.mesh = rock_mesh
+		rock.scale = Vector3(1.15 + float(i % 3) * 0.12, 0.72 + float(i % 2) * 0.16, 0.9 + float(i % 4) * 0.06)
+		var material := StandardMaterial3D.new()
+		material.albedo_color = rock_colors[i % rock_colors.size()]
+		material.roughness = 1.0
+		material.metallic = 0.02
+		rock.material_override = material
+		rock.rotation = Vector3(float(i % 5) * 0.08, angle, float(i % 3) * 0.07)
+		body.add_child(rock)
+		var collision := CollisionShape3D.new()
+		collision.name = "BoulderCollision"
+		var shape := SphereShape3D.new()
+		shape.radius = rock_radius * 1.05
+		collision.shape = shape
+		collision.scale = Vector3(1.1, 0.85, 1.0)
+		body.add_child(collision)
+		rock_field.add_child(body)
+
 func _create_site_props() -> void:
 	var road_material := Color(0.16, 0.17, 0.16)
 	var road_a := _make_box("MainServiceRoad", Vector3(240, 0.07, 8), road_material)
@@ -1618,6 +1656,16 @@ func _create_landscape_details() -> void:
 		var trunk := _make_cylinder("TreeTrunk", 0.22, 1.7, Color(0.25, 0.17, 0.1))
 		trunk.position = Vector3(x, 0.82, z)
 		add_child(trunk)
+		var tree_collision_body := StaticBody3D.new()
+		tree_collision_body.name = "TreeCollisionBody"
+		tree_collision_body.position = Vector3(x, 0.82, z)
+		var tree_collision := CollisionShape3D.new()
+		var tree_shape := CylinderShape3D.new()
+		tree_shape.radius = 0.28
+		tree_shape.height = 1.75
+		tree_collision.shape = tree_shape
+		tree_collision_body.add_child(tree_collision)
+		add_child(tree_collision_body)
 		var crown := MeshInstance3D.new()
 		crown.name = "TreeCanopy"
 		var crown_mesh := SphereMesh.new()
