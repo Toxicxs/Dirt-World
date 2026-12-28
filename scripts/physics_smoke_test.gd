@@ -189,9 +189,14 @@ func _run_physics_smoke_test() -> void:
 	# A pá deve conseguir transferir a carga diretamente ao caminhão.
 	truck.global_position = loader.global_position + Vector3(4.0, 0.0, 0.0)
 	scene.call("_try_unload_soil")
-	await create_timer(1.1).timeout
+	await create_timer(0.55).timeout
+	if float(scene.get("truck_load")) <= 0.001 or float(scene.get("loader_load")) <= 0.001:
+		push_error("SMOKE_TEST_FAIL: wheel loader transfer was not visibly progressive")
+		quit(1)
+		return
+	await create_timer(0.65).timeout
 	if float(scene.get("truck_load")) <= 0.01 or float(scene.get("loader_load")) >= loader_load_before + 0.001:
-		push_error("SMOKE_TEST_FAIL: wheel loader did not transfer collected soil to truck")
+		push_error("SMOKE_TEST_FAIL: wheel loader did not finish transferring collected soil to truck")
 		quit(1)
 		return
 	scene.call("_switch_active_vehicle")

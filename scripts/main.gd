@@ -18,6 +18,9 @@ var loader_bucket_angle := 0.0
 var loader_load := 0.0
 var loader_capacity := 5.5
 var transfer_source: CharacterBody3D
+var transfer_initial_source_load := 0.0
+var transfer_initial_truck_load := 0.0
+var transfer_amount_total := 0.0
 var dozer_blade_pivot: Node3D
 var dozer_blade_angle := 0.0
 var dozer_track_parts: Array[MeshInstance3D] = []
@@ -264,11 +267,15 @@ func _try_unload_soil() -> void:
 			return
 		unload_in_progress = true
 		transfer_source = vehicle
+		transfer_initial_source_load = source_load
+		transfer_initial_truck_load = truck_load
+		transfer_amount_total = minf(source_load, truck_capacity - truck_load)
 		var transfer_tween := create_tween()
 		if vehicle == excavator_vehicle:
 			transfer_tween.tween_property(bucket_pivot, "rotation:x", bucket_pivot.rotation.x - 0.78, 0.45)
 		else:
 			transfer_tween.tween_property(loader_bucket, "rotation:x", loader_bucket.rotation.x - 0.82, 0.45)
+		transfer_tween.tween_method(Callable(self, "_animate_load_transfer"), 0.0, 1.0, 0.7)
 		transfer_tween.tween_callback(_finish_load_truck)
 		if vehicle == excavator_vehicle:
 			transfer_tween.tween_property(bucket_pivot, "rotation:x", bucket_pivot.rotation.x, 0.4)
@@ -289,17 +296,23 @@ func _try_unload_soil() -> void:
 			unload_in_progress = false
 		)
 
-func _finish_load_truck() -> void:
-	var source_load := bucket_load if transfer_source == excavator_vehicle else loader_load
-	var transferred := minf(source_load, truck_capacity - truck_load)
+func _animate_load_transfer(progress: float) -> void:
+	# A carga sai gradualmente da pá/caçamba e aparece no caminhão durante a animação.
+	var moved := transfer_amount_total * clampf(progress, 0.0, 1.0)
 	if transfer_source == excavator_vehicle:
-		bucket_load -= transferred
+		bucket_load = maxf(0.0, transfer_initial_source_load - moved)
 	else:
-		loader_load -= transferred
-	truck_load += transferred
-	truck_cargo_visual.visible = truck_load > 0.01
-	truck_cargo_visual.scale = Vector3(1.0, 0.15 + 0.85 * truck_load / truck_capacity, 1.0)
-	truck_cargo_visual.position.y = 0.55 + 0.25 * truck_load / truck_capacity
+		loader_load = maxf(0.0, transfer_initial_source_load - moved)
+	truck_load = minf(truck_capacity, transfer_initial_truck_load + moved)
+	_refresh_soil_visuals()
+	_update_soil_hud()
+
+func _finish_load_truck() -> void:
+	if transfer_source == excavator_vehicle:
+		bucket_load = maxf(0.0, transfer_initial_source_load - transfer_amount_total)
+	else:
+		loader_load = maxf(0.0, transfer_initial_source_load - transfer_amount_total)
+	truck_load = minf(truck_capacity, transfer_initial_truck_load + transfer_amount_total)
 	unload_in_progress = false
 	_refresh_soil_visuals()
 	_update_soil_hud()
@@ -1067,7 +1080,7 @@ func _create_hud() -> void:
 	panel.position = Vector2(16, 16)
 	panel.custom_minimum_size = Vector2(310, 122)
 	var label := Label.new()
-	label.text = "DIRT WORLD  |  ANDROID 0.8.1\nEscavadeira: cave e carregue o caminhão.\nPá-carregadeira: recolha terra e transfira ao caminhão.\nTrator: nivele o terreno; caminhão: transporte."
+	label.text = "DIRT WORLD  |  ANDROID 0.8.2\nEscavadeira: cave e carregue o caminhão.\nPá-carregadeira: recolha terra e transfira ao caminhão.\nTrator: nivele o terreno; caminhão: transporte."
 	label.add_theme_font_size_override("font_size", 14)
 	panel.add_child(label)
 	root.add_child(panel)
