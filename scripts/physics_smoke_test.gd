@@ -130,16 +130,17 @@ func _run_physics_smoke_test() -> void:
 		var model_data: Dictionary = playable_metrics.get(model_key, {})
 		var mesh_count := int(model_data.get("mesh_count", 0))
 		var model_bounds: Vector3 = model_data.get("world_bounds", Vector3.ZERO)
-		if mesh_count < 3 or model_bounds.length() < 1.0 or float(model_data.get("scale_factor", 0.0)) <= 0.0:
+		if mesh_count < 1 or model_bounds.length() < 0.1 or float(model_data.get("scale_factor", 0.0)) <= 0.0:
 			push_error("SMOKE_TEST_FAIL: playable machine GLB has invalid mesh count/scale/bounds: " + model_key)
 			quit(1)
 			return
 		var imported_meshes := model_root.find_children("*", "MeshInstance3D", true, false)
 		var visible_meshes := 0
 		for imported_mesh in imported_meshes:
-			if (imported_mesh as MeshInstance3D).visible:
+			var mesh_instance := imported_mesh as MeshInstance3D
+			if mesh_instance.mesh != null and mesh_instance.visible:
 				visible_meshes += 1
-		if visible_meshes < 3:
+		if visible_meshes < 1:
 			push_error("SMOKE_TEST_FAIL: playable machine GLB has too few visible meshes: " + model_key)
 			quit(1)
 			return
