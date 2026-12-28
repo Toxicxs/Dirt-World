@@ -9,6 +9,7 @@ var excavator_vehicle: CharacterBody3D
 var dump_truck: CharacterBody3D
 var bulldozer: CharacterBody3D
 var wheel_loader: CharacterBody3D
+var playable_model_roots: Dictionary = {}
 var loader_arm: Node3D
 var loader_bucket: Node3D
 var loader_soil: MeshInstance3D
@@ -641,6 +642,7 @@ func _create_vehicle() -> void:
 	excavator_vehicle = vehicle
 	add_child(vehicle)
 	_create_vehicle_lights(vehicle)
+	_attach_playable_model(vehicle, "res://assets/mint_machinery/yellow-excavator.glb", 4.2, ["SteelUndercarriage", "TrackBelt", "DriveWheel", "TrackRoller", "IndividualTrackShoe", "UpperDeck", "RearCounterweight", "EngineCover", "Exhaust", "CabRoof", "CabSafetyPillar", "WindshieldGlass", "SideWindowGlass", "BoomBase", "MainBoom", "BoomReinforcement"])
 
 func _create_vehicle_lights(target: Node3D) -> void:
 	for side in [-1.0, 1.0]:
@@ -721,6 +723,7 @@ func _create_dump_truck() -> void:
 	dump_truck.add_child(collision)
 	add_child(dump_truck)
 	_create_vehicle_lights(dump_truck)
+	_attach_playable_model(dump_truck, "res://assets/mint_machinery/dump-truck.glb", 5.4, ["TruckChassis", "TruckCab", "TruckWindshield", "TruckWheel", "TruckWheelHub"])
 
 func _create_bulldozer() -> void:
 	bulldozer = CharacterBody3D.new()
@@ -776,6 +779,7 @@ func _create_bulldozer() -> void:
 	bulldozer.add_child(collision)
 	add_child(bulldozer)
 	_create_vehicle_lights(bulldozer)
+	_attach_playable_model(bulldozer, "res://assets/mint_machinery/bulldozer.glb", 4.6, ["DozerMainFrame", "DozerEngineHood", "DozerCabin", "DozerCabGlass", "DozerTrackBelt", "DozerTrackRoller", "DozerTrackShoe"])
 
 func _grade_terrain(delta: float) -> void:
 	dozer_grade_timer = maxf(0.0, dozer_grade_timer - delta)
@@ -914,6 +918,7 @@ func _create_wheel_loader() -> void:
 	wheel_loader.add_child(collision)
 	add_child(wheel_loader)
 	_create_vehicle_lights(wheel_loader)
+	_attach_playable_model(wheel_loader, "res://assets/mint_machinery/wheel-loader.glb", 4.7, ["LoaderChassis", "LoaderEngineHood", "LoaderCabin", "LoaderWindshield", "LoaderRoof", "LoaderTire", "LoaderHub"])
 
 func _place_hydraulic_segments(sleeve: MeshInstance3D, piston: MeshInstance3D, start_point: Vector3, end_point: Vector3) -> void:
 	var axis := end_point - start_point
@@ -1941,6 +1946,82 @@ func _switch_active_vehicle() -> void:
 		vehicle.add_child(camera_pivot)
 		camera_pivot.position = Vector3(0, 2.7, 0.4)
 		camera_pivot.rotation = Vector3.ZERO
+
+
+func _attach_playable_model(target: CharacterBody3D, model_path: String, target_length: float, hide_procedural_parts: Array) -> void:
+	# O GLB passa a fazer parte do veículo controlável; colisão e mecanismos continuam no CharacterBody3D.
+	if not ResourceLoader.exists(model_path):
+		push_warning("Modelo jogável ausente: " + model_path)
+		return
+	var packed := load(model_path) as PackedScene
+	if packed == null:
+		push_warning("Não foi possível carregar modelo jogável: " + model_path)
+		return
+	var model := packed.instantiate() as Node3D
+	if model == null:
+		push_warning("Modelo jogável não é Node3D: " + model_path)
+		return
+	model.name = "ImportedPlayableMachineModel"
+	target.add_child(model)
+	model.position = Vector3.ZERO
+	model.rotation = Vector3.ZERO
+	model.scale = Vector3.ONE
+	var bounds := _measure_model_bounds(model, model, Transform3D.IDENTITY)
+	if bounds.size.length() < 0.01:
+		model.queue_free()
+		push_warning("Modelo jogável sem malhas: " + model_path)
+		return
+	var horizontal_length := maxf(bounds.size.x, bounds.size.z)
+	if horizontal_length < 0.01:
+		model.queue_free()
+		push_warning("Dimensões inválidas no modelo jogável: " + model_path)
+		return
+	var factor := target_length / horizontal_length
+	model.scale = Vector3.ONE * factor
+	model.position = Vector3(-bounds.get_center().x * factor, -bounds.position.y * factor, -bounds.get_center().z * factor)
+	for part_name in hide_procedural_parts:
+		var old_part := target.find_child(str(part_name), true, false)
+		if old_part is VisualInstance3D:
+			(old_part as VisualInstance3D).visible = false
+	playable_model_roots[target.name] = model
+	var mesh_nodes := model.find_children("*", "MeshInstance3D", true, false)
+	if model is MeshInstance3D:
+		mesh_nodes.append(model)
+	if mesh_nodes.is_empty():
+		push_warning("GLB sem MeshInstance3D: " + model_path)
+
+func _measure_model_bounds(root_node: Node3D, current: Node, parent_transform: Transform3D) -> AABB:
+	var result := AABB()
+	var has_bounds := false
+	var current_transform := parent_transform
+	if current is Node3D:
+		current_transform = parent_transform * (current as Node3D).transform
+	if current is MeshInstance3D:
+		var mesh_instance := current as MeshInstance3D
+		if mesh_instance.mesh != null:
+			var local_bounds := mesh_instance.mesh.get_aabb()
+			for corner_index in range(8):
+				var corner := local_bounds.position + Vector3(
+					local_bounds.size.x if (corner_index & 1) != 0 else 0.0,
+					local_bounds.size.y if (corner_index & 2) != 0 else 0.0,
+					local_bounds.size.z if (corner_index & 4) != 0 else 0.0
+				)
+				var point := current_transform * corner
+				if not has_bounds:
+					result = AABB(point, Vector3.ZERO)
+					has_bounds = true
+				else:
+					result = result.expand(point)
+	for child in current.get_children():
+		if child is Node:
+			var child_bounds := _measure_model_bounds(root_node, child, current_transform)
+			if child_bounds.size.length() > 0.0:
+				if not has_bounds:
+					result = child_bounds
+					has_bounds = true
+				else:
+					result = result.merge(child_bounds)
+	return result
 
 func _create_asset_yard() -> void:
 	# Modelos GLB CC0 baixados no workflow antes da importação do Godot.

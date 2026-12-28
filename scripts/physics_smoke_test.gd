@@ -115,6 +115,17 @@ func _run_physics_smoke_test() -> void:
 		push_error("SMOKE_TEST_FAIL: wheel loader or articulation/wheels missing")
 		quit(1)
 		return
+	var playable_models: Dictionary = scene.get("playable_model_roots")
+	if playable_models.size() != 4:
+		push_error("SMOKE_TEST_FAIL: imported GLB models are not attached to all four playable machines")
+		quit(1)
+		return
+	for model_key in ["DetailedExcavator", "PlayableDumpTruck", "PlayableBulldozer", "PlayableWheelLoader"]:
+		var model_root := playable_models.get(model_key) as Node3D
+		if model_root == null or model_root.get_child_count() == 0:
+			push_error("SMOKE_TEST_FAIL: playable machine GLB visual root missing: " + model_key)
+			quit(1)
+			return
 	var truck := scene.get_node_or_null("PlayableDumpTruck") as CharacterBody3D
 	if truck == null or truck.get_node_or_null("DumpBedPivot") == null:
 		push_error("SMOKE_TEST_FAIL: playable dump truck or articulated bed missing")
