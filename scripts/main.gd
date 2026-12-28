@@ -94,6 +94,7 @@ var on_foot := false
 var worker_walk_phase := 0.0
 var dust_cooldown := 0.0
 var dust_material: StandardMaterial3D
+const WORKER_VEHICLE_INTERACTION_DISTANCE := 4.5
 const MISSION_TARGETS := [6.0, 18.0, 36.0]
 const MISSION_NAMES := ["Limpeza do terreno", "Abertura da vala", "Preparação da fundação"]
 const MISSION_REWARDS := [500, 1200, 2500]
@@ -1619,19 +1620,30 @@ func _build_worker_model(parent: Node3D) -> void:
 func _toggle_on_foot() -> void:
 	if worker_player == null or vehicle == null:
 		return
-	on_foot = not on_foot
-	if on_foot:
-		worker_player.global_position = vehicle.global_position + vehicle.global_transform.basis.x * 2.2 + Vector3.UP * 0.15
+	if not on_foot:
+		var distance_to_machine := Vector2(worker_player.global_position.x - vehicle.global_position.x, worker_player.global_position.z - vehicle.global_position.z).length()
+		if distance_to_machine > WORKER_VEHICLE_INTERACTION_DISTANCE:
+			vehicle_status_label.text = "APROXIME-SE DA MÁQUINA PARA ENTRAR"
+			mission_label.text = "INTERAÇÃO: chegue a %.1f m da máquina para operá-la." % WORKER_VEHICLE_INTERACTION_DISTANCE
+			return
+		on_foot = true
 		worker_player.global_rotation.y = vehicle.global_rotation.y
 		worker_player.visible = true
 		vehicle.velocity = Vector3.ZERO
 		vehicle_status_label.text = "MODO A PÉ | trabalhador"
-		mission_label.text = "TRABALHADOR: explore o canteiro e aproxime-se da máquina para voltar."
+		mission_label.text = "TRABALHADOR: aproxime-se da máquina para entrar."
 		_reparent_camera_to(worker_player)
 	else:
+		var distance_to_machine := Vector2(worker_player.global_position.x - vehicle.global_position.x, worker_player.global_position.z - vehicle.global_position.z).length()
+		if distance_to_machine > WORKER_VEHICLE_INTERACTION_DISTANCE:
+			vehicle_status_label.text = "APROXIME-SE DA MÁQUINA PARA ENTRAR"
+			mission_label.text = "INTERAÇÃO: volte para perto da máquina antes de entrar."
+			return
+		on_foot = false
 		worker_player.visible = false
 		vehicle.global_position = worker_player.global_position - vehicle.global_transform.basis.x * 2.2
 		vehicle.global_position.y = maxf(vehicle.global_position.y, 0.8)
+		vehicle.velocity = Vector3.ZERO
 		vehicle_status_label.text = "MODO MÁQUINA | " + vehicle.name
 		_reparent_camera_to(vehicle)
 
@@ -1667,6 +1679,11 @@ func _process_worker_movement(delta: float) -> void:
 		worker_visual.position.y = move_toward(worker_visual.position.y, 0.0, delta * 0.2)
 		worker_visual.rotation.z = move_toward(worker_visual.rotation.z, 0.0, delta * 0.2)
 	worker_player.move_and_slide()
+	var machine_distance := Vector2(worker_player.global_position.x - vehicle.global_position.x, worker_player.global_position.z - vehicle.global_position.z).length()
+	if machine_distance <= WORKER_VEHICLE_INTERACTION_DISTANCE:
+		vehicle_status_label.text = "PERTO DA MÁQUINA | toque A PÉ / MÁQUINA para entrar"
+	else:
+		vehicle_status_label.text = "A PÉ | distância da máquina: %.1f m" % machine_distance
 
 func _switch_active_vehicle() -> void:
 	if vehicle == excavator_vehicle:

@@ -245,5 +245,31 @@ func _run_physics_smoke_test() -> void:
 		push_error("SMOKE_TEST_FAIL: truck did not deliver transported soil")
 		quit(1)
 		return
-	print("SMOKE_TEST_PASS: terrain, excavator, engine lockout, headlights, four vehicle switching, bulldozer blade and wheel loader hydraulics, terrain scooping, truck transfer and drive, truck loading and soil delivery verified at y=", machine.global_position.y)
+	# Entrada e saída da máquina exigem proximidade real do trabalhador.
+	var worker: CharacterBody3D = scene.get("worker_player")
+	worker.global_position = machine.global_position + Vector3(12.0, 0.0, 0.0)
+	scene.call("_toggle_on_foot")
+	if bool(scene.get("on_foot")):
+		push_error("SMOKE_TEST_FAIL: worker entered vehicle from too far away")
+		quit(1)
+		return
+	worker.global_position = machine.global_position + Vector3(3.0, 0.0, 0.0)
+	scene.call("_toggle_on_foot")
+	if not bool(scene.get("on_foot")) or not worker.visible:
+		push_error("SMOKE_TEST_FAIL: worker could not enter vehicle from nearby")
+		quit(1)
+		return
+	worker.global_position = machine.global_position + Vector3(10.0, 0.0, 0.0)
+	scene.call("_toggle_on_foot")
+	if not bool(scene.get("on_foot")):
+		push_error("SMOKE_TEST_FAIL: worker entered vehicle while too far away")
+		quit(1)
+		return
+	worker.global_position = machine.global_position + Vector3(2.0, 0.0, 0.0)
+	scene.call("_toggle_on_foot")
+	if bool(scene.get("on_foot")) or worker.visible:
+		push_error("SMOKE_TEST_FAIL: worker could not return to nearby vehicle")
+		quit(1)
+		return
+	print("SMOKE_TEST_PASS: terrain, excavator, engine lockout, headlights, four vehicle switching, bulldozer blade and wheel loader hydraulics, terrain scooping, truck transfer and drive, truck loading, soil delivery, worker proximity interaction verified at y=", machine.global_position.y)
 	quit(0)
