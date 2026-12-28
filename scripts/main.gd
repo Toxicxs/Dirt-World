@@ -88,6 +88,10 @@ var vehicle_status_label: Label
 var operator_root: Node3D
 var operator_head: MeshInstance3D
 var operator_body: MeshInstance3D
+var worker_player: CharacterBody3D
+var worker_visual: Node3D
+var on_foot := false
+var worker_walk_phase := 0.0
 var dust_cooldown := 0.0
 var dust_material: StandardMaterial3D
 const MISSION_TARGETS := [6.0, 18.0, 36.0]
@@ -106,6 +110,7 @@ func _ready() -> void:
 	_create_bulldozer()
 	_create_wheel_loader()
 	_create_camera()
+	_create_worker_player()
 	_create_hud()
 	_create_title_screen()
 
@@ -115,7 +120,7 @@ func _configure_mobile_actions() -> void:
 		"move_left", "move_right", "move_forward", "move_back",
 		"cabin_left", "cabin_right", "boom_up", "boom_down",
 		"arm_up", "arm_down", "bucket_curl", "bucket_dump",
-		"camera_left", "camera_right", "camera_zoom_in", "camera_zoom_out", "dig_ground", "unload_soil", "switch_vehicle", "truck_bed_up", "truck_bed_down", "toggle_engine", "toggle_lights", "dozer_blade_lower", "dozer_blade_raise", "dozer_grade", "loader_arm_up", "loader_arm_down", "loader_bucket_curl", "loader_bucket_dump", "loader_scoop"
+		"camera_left", "camera_right", "camera_zoom_in", "camera_zoom_out", "dig_ground", "unload_soil", "switch_vehicle", "truck_bed_up", "truck_bed_down", "toggle_engine", "toggle_lights", "dozer_blade_lower", "dozer_blade_raise", "dozer_grade", "loader_arm_up", "loader_arm_down", "loader_bucket_curl", "loader_bucket_dump", "loader_scoop", "toggle_on_foot"
 	]
 	for action_name in mobile_actions:
 		if not InputMap.has_action(action_name):
@@ -953,9 +958,9 @@ func _create_operator_character() -> void:
 	operator_head.material_override = skin
 	operator_head.position = Vector3(0.0, 0.62, -0.015)
 	operator_root.add_child(operator_head)
-	var helmet := _make_box("OperatorSafetyHelmet", Vector3(0.44, 0.12, 0.4), Color(1.0, 0.72, 0.05))
-	helmet.position = Vector3(0.0, 0.81, -0.015)
-	operator_root.add_child(helmet)
+	var hair := _make_box("OperatorHair", Vector3(0.34, 0.10, 0.34), Color(0.055, 0.045, 0.035))
+	hair.position = Vector3(0.0, 0.79, -0.015)
+	operator_root.add_child(hair)
 	for side in [-1.0, 1.0]:
 		var arm := _make_box("OperatorArm", Vector3(0.15, 0.48, 0.16), Color(0.88, 0.36, 0.05))
 		arm.position = Vector3(side * 0.31, -0.02, -0.12)
@@ -1201,6 +1206,7 @@ func _create_hud() -> void:
 	_add_mobile_button(root, "MOTOR", "toggle_engine", Vector2(16.0, 18.0), Vector2(88.0, 42.0))
 	_add_mobile_button(root, "FARÓIS", "toggle_lights", Vector2(110.0, 18.0), Vector2(88.0, 42.0))
 	_add_mobile_button(root, "TROCAR", "switch_vehicle", Vector2(viewport_size.x * 0.5 - 48.0, 18.0), Vector2(96.0, 42.0))
+	_add_mobile_button(root, "A PÉ / MÁQUINA", "toggle_on_foot", Vector2(viewport_size.x * 0.5 - 66.0, 66.0), Vector2(132.0, 42.0))
 	_add_mobile_button(root, "BASCULAR +", "truck_bed_up", Vector2(viewport_size.x - 118.0, viewport_size.y - 252.0), Vector2(106.0, 42.0))
 	_add_mobile_button(root, "BASCULAR -", "truck_bed_down", Vector2(viewport_size.x - 118.0, viewport_size.y - 206.0), Vector2(106.0, 42.0))
 	_add_mobile_button(root, "▲", "move_forward", Vector2(92, viewport_size.y - 174), Vector2(58, 50))
@@ -1400,6 +1406,11 @@ func _toggle_work_lights() -> void:
 func _physics_process(delta: float) -> void:
 	if not game_started or vehicle == null:
 		return
+	if Input.is_action_just_pressed("toggle_on_foot"):
+		_toggle_on_foot()
+	if on_foot:
+		_process_worker_movement(delta)
+		return
 	if Input.is_action_just_pressed("toggle_engine"):
 		_toggle_engine()
 	if Input.is_action_just_pressed("toggle_lights"):
@@ -1529,6 +1540,133 @@ func _physics_process(delta: float) -> void:
 	if Input.is_action_pressed("camera_zoom_out"):
 		follow_camera.position.z = min(camera_max_distance, follow_camera.position.z + camera_zoom_speed * delta)
 
+
+
+func _create_worker_player() -> void:
+	worker_player = CharacterBody3D.new()
+	worker_player.name = "PlayableConstructionWorker"
+	worker_player.position = Vector3(2.0, 1.0, 3.0)
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.34
+	capsule.height = 1.72
+	var collision := CollisionShape3D.new()
+	collision.shape = capsule
+	collision.position.y = 0.88
+	worker_player.add_child(collision)
+	worker_visual = Node3D.new()
+	worker_visual.name = "WorkerBody"
+	worker_player.add_child(worker_visual)
+	_build_worker_model(worker_visual)
+	add_child(worker_player)
+	worker_player.visible = false
+
+func _build_worker_model(parent: Node3D) -> void:
+	var skin := Color(0.55, 0.34, 0.23)
+	var orange := Color(1.0, 0.30, 0.035)
+	var yellow := Color(0.96, 0.78, 0.12)
+	var navy := Color(0.10, 0.16, 0.22)
+	var dark := Color(0.045, 0.055, 0.06)
+	var head := MeshInstance3D.new()
+	head.name = "WorkerHead"
+	var head_mesh := SphereMesh.new()
+	head_mesh.radius = 0.145
+	head_mesh.height = 0.30
+	head.mesh = head_mesh
+	head.position = Vector3(0, 1.56, -0.015)
+	var skin_mat := StandardMaterial3D.new()
+	skin_mat.albedo_color = skin
+	skin_mat.roughness = 0.82
+	head.material_override = skin_mat
+	parent.add_child(head)
+	var hair := _make_box("WorkerHair", Vector3(0.27, 0.095, 0.27), dark)
+	hair.position = Vector3(0, 1.68, 0.015)
+	parent.add_child(hair)
+	var face := _make_box("WorkerFace", Vector3(0.11, 0.045, 0.018), Color(0.20, 0.12, 0.10))
+	face.position = Vector3(0, 1.56, -0.151)
+	parent.add_child(face)
+	var neck := _make_cylinder("WorkerNeck", 0.075, 0.12, skin)
+	neck.position.y = 1.39
+	parent.add_child(neck)
+	var torso := _make_box("WorkerWorkShirt", Vector3(0.48, 0.58, 0.27), orange)
+	torso.position.y = 1.05
+	parent.add_child(torso)
+	var vest := _make_box("WorkerReflectiveVest", Vector3(0.50, 0.48, 0.285), yellow)
+	vest.position = Vector3(0, 1.08, -0.012)
+	parent.add_child(vest)
+	for side in [-1.0, 1.0]:
+		var stripe := _make_box("ReflectiveVestStripe", Vector3(0.055, 0.43, 0.012), Color(0.88, 0.94, 0.88))
+		stripe.position = Vector3(side * 0.145, 1.08, -0.161)
+		parent.add_child(stripe)
+		var sleeve := _make_box("WorkerSleeve", Vector3(0.16, 0.34, 0.18), orange)
+		sleeve.position = Vector3(side * 0.32, 1.10, 0)
+		parent.add_child(sleeve)
+		var forearm := _make_box("WorkerForearm", Vector3(0.125, 0.27, 0.14), orange)
+		forearm.position = Vector3(side * 0.34, 0.82, -0.015)
+		parent.add_child(forearm)
+		var glove := _make_box("WorkerGlove", Vector3(0.14, 0.12, 0.14), dark)
+		glove.position = Vector3(side * 0.34, 0.63, -0.025)
+		parent.add_child(glove)
+		var leg := _make_box("WorkerTrouserLeg", Vector3(0.19, 0.53, 0.22), navy)
+		leg.position = Vector3(side * 0.13, 0.49, 0.015)
+		parent.add_child(leg)
+		var boot := _make_box("WorkerSafetyBoot", Vector3(0.20, 0.15, 0.32), dark)
+		boot.position = Vector3(side * 0.13, 0.12, -0.055)
+		parent.add_child(boot)
+	var belt := _make_box("WorkerUtilityBelt", Vector3(0.43, 0.075, 0.29), dark)
+	belt.position.y = 0.75
+	parent.add_child(belt)
+
+func _toggle_on_foot() -> void:
+	if worker_player == null or vehicle == null:
+		return
+	on_foot = not on_foot
+	if on_foot:
+		worker_player.global_position = vehicle.global_position + vehicle.global_transform.basis.x * 2.2 + Vector3.UP * 0.15
+		worker_player.global_rotation.y = vehicle.global_rotation.y
+		worker_player.visible = true
+		vehicle.velocity = Vector3.ZERO
+		vehicle_status_label.text = "MODO A PÉ | trabalhador"
+		mission_label.text = "TRABALHADOR: explore o canteiro e aproxime-se da máquina para voltar."
+		_reparent_camera_to(worker_player)
+	else:
+		worker_player.visible = false
+		vehicle.global_position = worker_player.global_position - vehicle.global_transform.basis.x * 2.2
+		vehicle.global_position.y = maxf(vehicle.global_position.y, 0.8)
+		vehicle_status_label.text = "MODO MÁQUINA | " + vehicle.name
+		_reparent_camera_to(vehicle)
+
+func _reparent_camera_to(target: Node3D) -> void:
+	if camera_pivot == null or target == null:
+		return
+	var old_parent := camera_pivot.get_parent()
+	if old_parent != null:
+		old_parent.remove_child(camera_pivot)
+	target.add_child(camera_pivot)
+	camera_pivot.position = Vector3(0, 2.7, 0.4)
+	camera_pivot.rotation = Vector3.ZERO
+
+func _process_worker_movement(delta: float) -> void:
+	var direction := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var forward := -camera_pivot.global_transform.basis.z
+	var right := camera_pivot.global_transform.basis.x
+	forward.y = 0.0
+	right.y = 0.0
+	var move_dir := (right * direction.x + forward * -direction.y).normalized()
+	worker_player.velocity.x = move_dir.x * 4.4
+	worker_player.velocity.z = move_dir.z * 4.4
+	if not worker_player.is_on_floor():
+		worker_player.velocity.y -= 22.0 * delta
+	else:
+		worker_player.velocity.y = 0.0
+	if move_dir.length() > 0.08:
+		worker_player.rotation.y = atan2(-move_dir.x, -move_dir.z)
+		worker_walk_phase += delta * 8.0
+		worker_visual.position.y = absf(sin(worker_walk_phase)) * 0.045
+		worker_visual.rotation.z = sin(worker_walk_phase) * 0.035
+	else:
+		worker_visual.position.y = move_toward(worker_visual.position.y, 0.0, delta * 0.2)
+		worker_visual.rotation.z = move_toward(worker_visual.rotation.z, 0.0, delta * 0.2)
+	worker_player.move_and_slide()
 
 func _switch_active_vehicle() -> void:
 	if vehicle == excavator_vehicle:
