@@ -246,6 +246,8 @@ func _run_physics_smoke_test() -> void:
 		quit(1)
 		return
 	# Entrada e saída da máquina exigem proximidade real do trabalhador.
+	# O veículo ativo ainda é o caminhão após o teste de entrega; voltar à escavadeira.
+	scene.set("vehicle", machine)
 	var worker: CharacterBody3D = scene.get("worker_player")
 	worker.global_position = machine.global_position + Vector3(12.0, 0.0, 0.0)
 	scene.call("_toggle_on_foot")
