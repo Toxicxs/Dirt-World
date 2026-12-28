@@ -847,7 +847,7 @@ func _show_main_menu() -> void:
 	_add_menu_button("MAPAS", Callable(self, "_show_map_menu"))
 	_add_menu_button("CONFIGURAÇÕES", Callable(self, "_show_settings_menu"))
 	var footer := Label.new()
-	footer.text = "ANDROID 0.6.1  •  ACESSO ANTECIPADO"
+	footer.text = "ANDROID 0.7.0  •  ACESSO ANTECIPADO"
 	footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	footer.add_theme_font_size_override("font_size", 11)
 	footer.add_theme_color_override("font_color", Color(0.58, 0.65, 0.59))
@@ -923,7 +923,7 @@ func _create_hud() -> void:
 	panel.position = Vector2(16, 16)
 	panel.custom_minimum_size = Vector2(310, 122)
 	var label := Label.new()
-	label.text = "DIRT WORLD  |  ANDROID 0.6.0\nEscavadeira: cave e carregue o caminhão a até 7 m\nCaminhão: vá ao depósito, levante a caçamba e descarregue\nDireção: esquerda | hidráulicos e câmera: direita"
+	label.text = "DIRT WORLD  |  ANDROID 0.7.0\nEscavadeira: cave e carregue o caminhão.\nCaminhão: transporte e descarregue a terra.\nTrator: abaixe a lâmina e use NIVELAR para preparar o terreno."
 	label.add_theme_font_size_override("font_size", 14)
 	panel.add_child(label)
 	root.add_child(panel)
