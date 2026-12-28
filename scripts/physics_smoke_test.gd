@@ -308,10 +308,25 @@ func _run_physics_smoke_test() -> void:
 		push_error("SMOKE_TEST_FAIL: azurite mining crystal effects did not spawn")
 		quit(1)
 		return
+	var ore_crystals: Array = scene.get("excavator_azurite_crystals")
+	var visible_ore_crystals := 0
+	for crystal in ore_crystals:
+		if (crystal as MeshInstance3D).visible:
+			visible_ore_crystals += 1
+	if ore_crystals.size() < 6 or visible_ore_crystals < 2:
+		push_error("SMOKE_TEST_FAIL: azurite crystals did not appear in excavator bucket")
+		quit(1)
+		return
 	truck.global_position = machine.global_position + Vector3(4.0, 0.0, 0.0)
 	scene.call("_try_transfer_azurite")
-	if float(scene.get("truck_azurite")) <= 0.1 or float(scene.get("excavator_azurite")) > 0.01:
-		push_error("SMOKE_TEST_FAIL: azurite cargo transfer failed")
+	await create_timer(0.5).timeout
+	if float(scene.get("truck_azurite")) <= 0.01 or float(scene.get("excavator_azurite")) <= 0.01:
+		push_error("SMOKE_TEST_FAIL: azurite transfer did not update both vehicles progressively")
+		quit(1)
+		return
+	await create_timer(0.85).timeout
+	if float(scene.get("truck_azurite")) <= 0.1 or float(scene.get("excavator_azurite")) > 0.01 or bool(scene.get("azurite_transfer_in_progress")):
+		push_error("SMOKE_TEST_FAIL: azurite transfer did not finish correctly")
 		quit(1)
 		return
 	truck.global_position = Vector3(3.0, truck.global_position.y, -13.0)

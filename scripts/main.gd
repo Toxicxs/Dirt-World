@@ -47,6 +47,11 @@ var azurite_sale_price := 420.0
 var azurite_effect_cooldown := 0.0
 var azurite_effect_count := 0
 var truck_azurite_visual: MeshInstance3D
+var excavator_azurite_crystals: Array[MeshInstance3D] = []
+var azurite_transfer_in_progress := false
+var azurite_transfer_initial_excavator := 0.0
+var azurite_transfer_initial_truck := 0.0
+var azurite_transfer_amount := 0.0
 var truck_cargo_visual: MeshInstance3D
 var truck_wheel_parts: Array[MeshInstance3D] = []
 var truck_front_wheels: Array[MeshInstance3D] = []
@@ -362,7 +367,7 @@ func _finish_truck_delivery() -> void:
 		azurite_sold += truck_azurite
 		mission_money += int(round(truck_azurite * azurite_sale_price))
 		truck_azurite = 0.0
-		truck_azurite_visual.visible = false
+		_refresh_azurite_cargo_visuals()
 	_update_mission_progress()
 	_update_soil_hud()
 
@@ -421,6 +426,11 @@ func _refresh_soil_visuals() -> void:
 		bucket_soil_visual.visible = fill > 0.01
 		bucket_soil_visual.scale = Vector3(0.72, maxf(0.05, fill), 0.58)
 		bucket_soil_visual.position.y = -0.19 + fill * 0.13
+	var ore_fill := clampf(excavator_azurite / excavator_azurite_capacity, 0.0, 1.0)
+	for i in range(excavator_azurite_crystals.size()):
+		var crystal := excavator_azurite_crystals[i]
+		crystal.visible = ore_fill > float(i) / float(excavator_azurite_crystals.size()) + 0.015
+		crystal.scale = Vector3.ONE * (0.72 + ore_fill * 0.38)
 	if loader_soil != null:
 		var loader_fill := clampf(loader_load / loader_capacity, 0.0, 1.0)
 		for i in range(loader_soil_clumps.size()):
@@ -435,7 +445,8 @@ func _refresh_soil_visuals() -> void:
 
 func _update_soil_hud() -> void:
 	if azurite_label != null:
-		azurite_label.text = "AZURITA: ESCAVADEIRA %.1f/%.1f | CAMINHÃO %.1f/%.1f | VENDIDA %.1f m³" % [excavator_azurite, excavator_azurite_capacity, truck_azurite, truck_azurite_capacity, azurite_sold]
+		var transfer_status := " | TRANSFERINDO..." if azurite_transfer_in_progress else ""
+		azurite_label.text = "AZURITA: ESCAVADEIRA %.1f/%.1f | CAMINHÃO %.1f/%.1f | VENDIDA %.1f m³%s" % [excavator_azurite, excavator_azurite_capacity, truck_azurite, truck_azurite_capacity, azurite_sold, transfer_status]
 	if soil_label != null:
 		soil_label.text = "ESCAVADEIRA: %.1f / %.1f | PÁ: %.1f / %.1f m³\nCAMINHÃO: %.1f / %.1f m³ | ENTREGUE: %.1f m³" % [bucket_load, bucket_capacity, loader_load, loader_capacity, truck_load, truck_capacity, delivered_soil]
 	if mission_label != null:
@@ -591,6 +602,26 @@ func _create_vehicle() -> void:
 	bucket_soil_visual.position = Vector3(0, -0.19, -0.29)
 	bucket_soil_visual.visible = false
 	bucket_pivot.add_child(bucket_soil_visual)
+	# Cristais de azurita soltos dentro da caçamba.
+	for i in range(8):
+		var crystal := MeshInstance3D.new()
+		crystal.name = "ExcavatorAzuriteCrystal_%02d" % i
+		var crystal_mesh := PrismMesh.new()
+		crystal_mesh.size = Vector3(0.13 + float(i % 3) * 0.035, 0.18 + float(i % 2) * 0.07, 0.12 + float(i % 2) * 0.025)
+		crystal.mesh = crystal_mesh
+		var crystal_material := StandardMaterial3D.new()
+		crystal_material.albedo_color = [Color(0.025, 0.48, 0.68), Color(0.04, 0.72, 0.86), Color(0.08, 0.32, 0.62)][i % 3]
+		crystal_material.metallic = 0.55
+		crystal_material.roughness = 0.2
+		crystal_material.emission_enabled = true
+		crystal_material.emission = Color(0.015, 0.18, 0.26)
+		crystal_material.emission_energy_multiplier = 0.45
+		crystal.material_override = crystal_material
+		crystal.position = Vector3(-0.27 + float(i % 4) * 0.18, -0.04 + float(i % 3) * 0.045, -0.42 + float(i / 4) * 0.2)
+		crystal.rotation = Vector3(float(i) * 0.31, float(i) * 0.77, float(i) * 0.43)
+		crystal.visible = false
+		bucket_pivot.add_child(crystal)
+		excavator_azurite_crystals.append(crystal)
 
 	for side in [-1.0, 1.0]:
 		var lamp := _make_box("WorkLight", Vector3(0.26, 0.15, 0.12), Color(0.95, 0.96, 0.8))
@@ -1359,6 +1390,7 @@ func _mine_azurite(delta: float) -> void:
 	if azurite_effect_cooldown <= 0.0:
 		_spawn_azurite_mining_effect(deposit_root.global_position + Vector3(0.0, 0.55, 0.0))
 		azurite_effect_cooldown = 0.24
+	_refresh_azurite_cargo_visuals()
 	_update_soil_hud()
 
 func _spawn_azurite_mining_effect(origin: Vector3) -> void:
@@ -1389,17 +1421,44 @@ func _spawn_azurite_mining_effect(origin: Vector3) -> void:
 	azurite_effect_count += 1
 
 func _try_transfer_azurite() -> void:
+	if azurite_transfer_in_progress:
+		return
 	var distance := Vector2(vehicle.global_position.x - dump_truck.global_position.x, vehicle.global_position.z - dump_truck.global_position.z).length()
 	if distance > 7.0 or truck_azurite >= truck_azurite_capacity:
 		return
-	var moved := minf(excavator_azurite, truck_azurite_capacity - truck_azurite)
-	if moved <= 0.0:
+	azurite_transfer_amount = minf(excavator_azurite, truck_azurite_capacity - truck_azurite)
+	if azurite_transfer_amount <= 0.0:
 		return
-	excavator_azurite -= moved
-	truck_azurite += moved
-	truck_azurite_visual.visible = true
-	truck_azurite_visual.scale = Vector3(0.75, 0.18 + truck_azurite / truck_azurite_capacity * 0.5, 0.65)
+	azurite_transfer_initial_excavator = excavator_azurite
+	azurite_transfer_initial_truck = truck_azurite
+	azurite_transfer_in_progress = true
+	var transfer_tween := create_tween()
+	transfer_tween.tween_method(Callable(self, "_animate_azurite_transfer"), 0.0, 1.0, 1.15)
+	transfer_tween.tween_callback(_finish_azurite_transfer)
+
+func _animate_azurite_transfer(progress: float) -> void:
+	var moved := azurite_transfer_amount * clampf(progress, 0.0, 1.0)
+	excavator_azurite = maxf(0.0, azurite_transfer_initial_excavator - moved)
+	truck_azurite = minf(truck_azurite_capacity, azurite_transfer_initial_truck + moved)
+	_refresh_azurite_cargo_visuals()
 	_update_soil_hud()
+
+func _finish_azurite_transfer() -> void:
+	excavator_azurite = maxf(0.0, azurite_transfer_initial_excavator - azurite_transfer_amount)
+	truck_azurite = minf(truck_azurite_capacity, azurite_transfer_initial_truck + azurite_transfer_amount)
+	azurite_transfer_in_progress = false
+	_refresh_azurite_cargo_visuals()
+	_update_soil_hud()
+
+func _refresh_azurite_cargo_visuals() -> void:
+	var excavator_fill := clampf(excavator_azurite / excavator_azurite_capacity, 0.0, 1.0)
+	for i in range(excavator_azurite_crystals.size()):
+		var crystal := excavator_azurite_crystals[i]
+		crystal.visible = excavator_fill > float(i) / float(excavator_azurite_crystals.size()) + 0.015
+		crystal.scale = Vector3.ONE * (0.72 + excavator_fill * 0.38)
+	var truck_fill := clampf(truck_azurite / truck_azurite_capacity, 0.0, 1.0)
+	truck_azurite_visual.visible = truck_fill > 0.005
+	truck_azurite_visual.scale = Vector3(0.75, 0.08 + truck_fill * 0.5, 0.65)
 
 func _create_site_props() -> void:
 	var road_material := Color(0.16, 0.17, 0.16)
