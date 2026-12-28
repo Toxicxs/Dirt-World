@@ -1323,7 +1323,7 @@ func _show_main_menu() -> void:
 	_add_menu_button("MAPAS", Callable(self, "_show_map_menu"))
 	_add_menu_button("CONFIGURAÇÕES", Callable(self, "_show_settings_menu"))
 	var footer := Label.new()
-	footer.text = "ANDROID 0.9.21  •  ACESSO ANTECIPADO"
+	footer.text = "ANDROID 0.9.24  •  ACESSO ANTECIPADO"
 	footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	footer.add_theme_font_size_override("font_size", 11)
 	footer.add_theme_color_override("font_color", Color(0.58, 0.65, 0.59))
@@ -1408,7 +1408,7 @@ func _create_hud() -> void:
 	panel.position = Vector2(16, 16)
 	panel.custom_minimum_size = Vector2(310, 122)
 	var label := Label.new()
-	label.text = "DIRT WORLD  |  ANDROID 0.9.15\nEscavadeira: cave e carregue o caminhão.\nPá-carregadeira: recolha terra e transfira ao caminhão.\nTrator: nivele o terreno; caminhão: transporte."
+	label.text = "DIRT WORLD  |  ANDROID 0.9.24\nEscavadeira: cave e carregue o caminhão.\nPá-carregadeira: recolha terra e transfira ao caminhão.\nTrator: nivele o terreno; caminhão: transporte."
 	label.add_theme_font_size_override("font_size", 14)
 	panel.add_child(label)
 	root.add_child(panel)
@@ -2184,6 +2184,7 @@ func _load_game() -> void:
 		on_foot = bool(data.get("on_foot", false))
 		worker_player.visible = on_foot
 		_reparent_camera_to(worker_player if on_foot else vehicle)
+	_update_engine_audio()
 	_refresh_soil_visuals()
 	_refresh_azurite_cargo_visuals()
 	_update_soil_hud()

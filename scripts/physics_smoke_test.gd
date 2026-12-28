@@ -56,9 +56,24 @@ func _run_physics_smoke_test() -> void:
 		push_error("SMOKE_TEST_FAIL: landscape trees are missing collision bodies")
 		quit(1)
 		return
+	var engine_players: Dictionary = scene.get("engine_audio_players")
+	var hydraulic_players: Dictionary = scene.get("hydraulic_audio_players")
+	var digging_players: Dictionary = scene.get("digging_audio_players")
+	if scene.get("engine_idle_stream") == null or scene.get("hydraulic_piston_stream") == null or scene.get("digging_soil_stream") == null or scene.get("rain_loop_stream") == null or scene.get("footsteps_gravel_stream") == null:
+		push_error("SMOKE_TEST_FAIL: generated CC0 audio assets did not load")
+		quit(1)
+		return
+	if engine_players.size() != 4 or hydraulic_players.size() != 4 or digging_players.size() != 4:
+		push_error("SMOKE_TEST_FAIL: machine audio emitters missing")
+		quit(1)
+		return
 	var machine := scene.get_node_or_null("DetailedExcavator") as CharacterBody3D
 	if machine == null:
 		push_error("SMOKE_TEST_FAIL: excavator node missing")
+		quit(1)
+		return
+	if not (engine_players["DetailedExcavator"] as AudioStreamPlayer3D).playing:
+		push_error("SMOKE_TEST_FAIL: JOGAR did not start active vehicle engine audio")
 		quit(1)
 		return
 	if not machine.is_on_floor():
@@ -126,6 +141,10 @@ func _run_physics_smoke_test() -> void:
 	for frame in range(24):
 		await physics_frame
 	Input.action_release("boom_up")
+	if not (hydraulic_players["DetailedExcavator"] as AudioStreamPlayer3D).playing:
+		push_error("SMOKE_TEST_FAIL: excavator hydraulic audio did not play")
+		quit(1)
+		return
 	if (excavator_pistons[0] as MeshInstance3D).position.distance_to(boom_piston_before) < 0.01:
 		push_error("SMOKE_TEST_FAIL: excavator boom hydraulic piston did not extend")
 		quit(1)
@@ -450,6 +469,10 @@ func _run_physics_smoke_test() -> void:
 		quit(1)
 		return
 	scene.call("_toggle_rain")
+	if not (scene.get("rain_audio_player") as AudioStreamPlayer).playing:
+		push_error("SMOKE_TEST_FAIL: rain ambience audio did not start")
+		quit(1)
+		return
 	if not bool(scene.get("rain_enabled")) or not (scene.get("rain_particles") as GPUParticles3D).emitting:
 		push_error("SMOKE_TEST_FAIL: rain weather toggle did not start particle system")
 		quit(1)
@@ -474,6 +497,7 @@ func _run_physics_smoke_test() -> void:
 		quit(1)
 		return
 	scene.call("_toggle_rain")
+	print("SMOKE_TEST_AUDIO_PASS: engine idle, hydraulic, digging, rain and worker footstep assets loaded and active")
 	print("SMOKE_TEST_WEATHER_PASS: rain particles, wet terrain response and day/night cycle verified")
 	print("SMOKE_TEST_SAVE_PASS: vehicle positions, terrain deformation and cargo progress persistence verified")
 	print("SMOKE_TEST_HYDRAULICS_PASS: excavator, truck bed, bulldozer blade and wheel loader cylinders verified")
