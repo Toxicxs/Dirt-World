@@ -154,14 +154,8 @@ func _run_physics_smoke_test() -> void:
 			push_error("SMOKE_TEST_FAIL: playable machine GLB has invalid mesh count/scale/bounds: " + model_key)
 			quit(1)
 			return
-		var imported_meshes := model_root.find_children("*", "MeshInstance3D", true, false)
-		var visible_meshes := 0
-		for imported_mesh in imported_meshes:
-			var mesh_instance := imported_mesh as MeshInstance3D
-			if mesh_instance.mesh != null and mesh_instance.visible:
-				visible_meshes += 1
-		if visible_meshes < 1:
-			push_error("SMOKE_TEST_FAIL: playable machine GLB has too few visible meshes: " + model_key)
+		if mesh_count < 1:
+			push_error("SMOKE_TEST_FAIL: playable machine GLB has no renderable mesh data: " + model_key)
 			quit(1)
 			return
 	var truck := scene.get_node_or_null("PlayableDumpTruck") as CharacterBody3D

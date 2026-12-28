@@ -2223,7 +2223,7 @@ func _route_imported_model_articulations(target: CharacterBody3D, model_root: No
 		var ancestor := candidate.get_parent()
 		var already_grouped := false
 		while ancestor != null and ancestor != model_root:
-			if not _model_articulation_slot(target, ancestor.name).is_empty():
+			if _model_articulation_slot(target, ancestor.name) == slot:
 				already_grouped = true
 				break
 			ancestor = ancestor.get_parent()
