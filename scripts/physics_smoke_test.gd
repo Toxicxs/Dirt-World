@@ -105,6 +105,25 @@ func _run_physics_smoke_test() -> void:
 		push_error("SMOKE_TEST_FAIL: excavator lost ground contact while driving")
 		quit(1)
 		return
+	var excavator_pistons: Array = scene.get("excavator_hydraulic_pistons")
+	var boom_piston_before: Vector3 = (excavator_pistons[0] as MeshInstance3D).position
+	Input.action_press("boom_up")
+	for frame in range(24):
+		await physics_frame
+	Input.action_release("boom_up")
+	if (excavator_pistons[0] as MeshInstance3D).position.distance_to(boom_piston_before) < 0.01:
+		push_error("SMOKE_TEST_FAIL: excavator boom hydraulic piston did not extend")
+		quit(1)
+		return
+	var arm_piston_before: Vector3 = (excavator_pistons[1] as MeshInstance3D).position
+	Input.action_press("arm_up")
+	for frame in range(24):
+		await physics_frame
+	Input.action_release("arm_up")
+	if (excavator_pistons[1] as MeshInstance3D).position.distance_to(arm_piston_before) < 0.01:
+		push_error("SMOKE_TEST_FAIL: excavator arm hydraulic piston did not extend")
+		quit(1)
+		return
 	var dozer := scene.get_node_or_null("PlayableBulldozer") as CharacterBody3D
 	if dozer == null or dozer.get_node_or_null("DozerBladePivot") == null or scene.get("dozer_hydraulic_sleeves").size() != 2:
 		push_error("SMOKE_TEST_FAIL: playable bulldozer or articulated blade missing")
@@ -158,10 +177,15 @@ func _run_physics_smoke_test() -> void:
 		push_error("SMOKE_TEST_FAIL: vehicle switching did not activate dump truck")
 		quit(1)
 		return
+	var truck_ram_before: Vector3 = (scene.get("truck_bed_hydraulic_pistons")[0] as MeshInstance3D).position
 	Input.action_press("truck_bed_up")
 	for frame in range(30):
 		await physics_frame
 	Input.action_release("truck_bed_up")
+	if (scene.get("truck_bed_hydraulic_pistons")[0] as MeshInstance3D).position.distance_to(truck_ram_before) < 0.01:
+		push_error("SMOKE_TEST_FAIL: dump truck hydraulic ram did not extend with bed")
+		quit(1)
+		return
 	if float(scene.get("dump_bed_angle")) <= 0.05:
 		push_error("SMOKE_TEST_FAIL: dump bed hydraulic lift did not respond")
 		quit(1)
@@ -188,10 +212,15 @@ func _run_physics_smoke_test() -> void:
 		quit(1)
 		return
 	var blade_start := float(scene.get("dozer_blade_angle"))
+	var dozer_ram_before: Vector3 = (scene.get("dozer_hydraulic_pistons")[0] as MeshInstance3D).position
 	Input.action_press("dozer_blade_lower")
 	for frame in range(30):
 		await physics_frame
 	Input.action_release("dozer_blade_lower")
+	if (scene.get("dozer_hydraulic_pistons")[0] as MeshInstance3D).position.distance_to(dozer_ram_before) < 0.01:
+		push_error("SMOKE_TEST_FAIL: bulldozer blade hydraulic ram did not move")
+		quit(1)
+		return
 	if float(scene.get("dozer_blade_angle")) >= blade_start:
 		push_error("SMOKE_TEST_FAIL: bulldozer blade did not lower")
 		quit(1)

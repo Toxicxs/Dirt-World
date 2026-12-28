@@ -955,7 +955,6 @@ func _create_excavator_hydraulic_pair(parent_node: Node3D, moving_pivot: Node3D,
 	excavator_hydraulic_sleeves.append(sleeve)
 	excavator_hydraulic_pistons.append(piston)
 	sleeve.set_meta("anchor", anchor)
-	sleeve.set_meta("moving_pivot_path", parent_node.get_path_to(moving_pivot))
 	sleeve.set_meta("moving_point", moving_point)
 	piston.set_meta("hydraulic_pair", excavator_hydraulic_sleeves.size() - 1)
 
