@@ -154,6 +154,11 @@ func _run_physics_smoke_test() -> void:
 		push_error("SMOKE_TEST_FAIL: wheel loader switch failed")
 		quit(1)
 		return
+	if scene.get("loader_lift_sleeves").size() != 2 or scene.get("loader_lift_pistons").size() != 2 or scene.get("loader_tilt_pistons").size() != 2:
+		push_error("SMOKE_TEST_FAIL: wheel loader hydraulic cylinder assemblies missing")
+		quit(1)
+		return
+	var piston_before: Vector3 = (scene.get("loader_lift_pistons")[0] as MeshInstance3D).position
 	var arm_before := float(scene.get("loader_arm_angle"))
 	Input.action_press("loader_arm_up")
 	for frame in range(30):
@@ -161,6 +166,11 @@ func _run_physics_smoke_test() -> void:
 	Input.action_release("loader_arm_up")
 	if float(scene.get("loader_arm_angle")) <= arm_before:
 		push_error("SMOKE_TEST_FAIL: loader hydraulic arm did not lift")
+		quit(1)
+		return
+	var piston_after: Vector3 = (scene.get("loader_lift_pistons")[0] as MeshInstance3D).position
+	if piston_after.distance_to(piston_before) < 0.015:
+		push_error("SMOKE_TEST_FAIL: lift cylinder did not extend with the loader arm")
 		quit(1)
 		return
 	var loader_start := loader.global_position

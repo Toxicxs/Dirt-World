@@ -14,6 +14,10 @@ var loader_bucket: Node3D
 var loader_soil: MeshInstance3D
 var loader_soil_clumps: Array[MeshInstance3D] = []
 var loader_wheels: Array[MeshInstance3D] = []
+var loader_lift_sleeves: Array[MeshInstance3D] = []
+var loader_lift_pistons: Array[MeshInstance3D] = []
+var loader_tilt_sleeves: Array[MeshInstance3D] = []
+var loader_tilt_pistons: Array[MeshInstance3D] = []
 var loader_arm_angle := 0.0
 var loader_bucket_angle := 0.0
 var loader_load := 0.0
@@ -779,6 +783,20 @@ func _create_wheel_loader() -> void:
 	loader_bucket.name = "LoaderBucketPivot"
 	loader_bucket.position = Vector3(0.0, 0.0, -2.25)
 	loader_arm.add_child(loader_bucket)
+	# Cilindros hidráulicos articulados: camisas e hastes acompanham os pivôs.
+	for side in [-1.0, 1.0]:
+		var lift_sleeve := _make_cylinder("LoaderLiftCylinderSleeve", 0.13, 1.0, Color(0.22, 0.24, 0.24))
+		var lift_piston := _make_cylinder("LoaderLiftChromePiston", 0.065, 1.0, Color(0.78, 0.81, 0.82))
+		wheel_loader.add_child(lift_sleeve)
+		wheel_loader.add_child(lift_piston)
+		loader_lift_sleeves.append(lift_sleeve)
+		loader_lift_pistons.append(lift_piston)
+		var tilt_sleeve := _make_cylinder("LoaderBucketCylinderSleeve", 0.105, 1.0, Color(0.22, 0.24, 0.24))
+		var tilt_piston := _make_cylinder("LoaderBucketChromePiston", 0.05, 1.0, Color(0.78, 0.81, 0.82))
+		wheel_loader.add_child(tilt_sleeve)
+		wheel_loader.add_child(tilt_piston)
+		loader_tilt_sleeves.append(tilt_sleeve)
+		loader_tilt_pistons.append(tilt_piston)
 	var back := _make_box("LoaderBucketBack", Vector3(1.55, 0.72, 0.16), Color(0.34, 0.36, 0.35))
 	back.position = Vector3(0.0, -0.28, -0.08)
 	loader_bucket.add_child(back)
@@ -826,6 +844,33 @@ func _create_wheel_loader() -> void:
 	wheel_loader.add_child(collision)
 	add_child(wheel_loader)
 	_create_vehicle_lights(wheel_loader)
+
+func _place_hydraulic_segments(sleeve: MeshInstance3D, piston: MeshInstance3D, start_point: Vector3, end_point: Vector3) -> void:
+	var axis := end_point - start_point
+	var length := maxf(axis.length(), 0.12)
+	var direction := axis / length
+	var rotation_to_axis := Quaternion(Vector3.UP, direction)
+	# A camisa cobre a parte próxima à base; a haste cromada se estende até a ponta.
+	sleeve.position = start_point + direction * (length * 0.275)
+	sleeve.quaternion = rotation_to_axis
+	sleeve.scale = Vector3.ONE
+	sleeve.scale.y = length * 0.55
+	piston.position = start_point + direction * (length * 0.775)
+	piston.quaternion = rotation_to_axis
+	piston.scale = Vector3.ONE
+	piston.scale.y = length * 0.45
+
+func _update_loader_hydraulics() -> void:
+	if wheel_loader == null or loader_arm == null or loader_bucket == null:
+		return
+	for i in range(2):
+		var side := -1.0 if i == 0 else 1.0
+		var lift_start := Vector3(side * 0.84, 0.16, -0.48)
+		var lift_end := wheel_loader.to_local(loader_arm.to_global(Vector3(side * 0.78, 0.16, -1.35)))
+		_place_hydraulic_segments(loader_lift_sleeves[i], loader_lift_pistons[i], lift_start, lift_end)
+		var tilt_start := wheel_loader.to_local(loader_arm.to_global(Vector3(side * 0.72, -0.08, -0.42)))
+		var tilt_end := wheel_loader.to_local(loader_bucket.to_global(Vector3(side * 0.58, -0.16, -0.62)))
+		_place_hydraulic_segments(loader_tilt_sleeves[i], loader_tilt_pistons[i], tilt_start, tilt_end)
 
 func _loader_scoop_terrain(delta: float) -> void:
 	if loader_load >= loader_capacity or loader_arm_angle > -0.02 or loader_bucket_angle < 0.12:
@@ -1389,6 +1434,7 @@ func _physics_process(delta: float) -> void:
 			loader_bucket_angle = maxf(loader_bucket_angle - delta * 0.72, -0.85)
 		loader_arm.rotation.x = loader_arm_angle
 		loader_bucket.rotation.x = loader_bucket_angle
+		_update_loader_hydraulics()
 		if engine_running and Input.is_action_pressed("loader_scoop"):
 			_loader_scoop_terrain(delta)
 		if engine_running and Input.is_action_just_pressed("unload_soil"):
