@@ -35,6 +35,15 @@ var dump_bed_pivot: Node3D
 var dump_bed_angle := 0.0
 var truck_load := 0.0
 var truck_capacity := 18.0
+var azurite_deposits: Array[Dictionary] = []
+var excavator_azurite := 0.0
+var excavator_azurite_capacity := 3.0
+var truck_azurite := 0.0
+var truck_azurite_capacity := 12.0
+var azurite_label: Label
+var azurite_sold := 0.0
+var azurite_sale_price := 420.0
+var truck_azurite_visual: MeshInstance3D
 var truck_cargo_visual: MeshInstance3D
 var truck_wheel_parts: Array[MeshInstance3D] = []
 var truck_front_wheels: Array[MeshInstance3D] = []
@@ -108,6 +117,7 @@ func _ready() -> void:
 	_create_environment()
 	_create_ground()
 	_create_site_props()
+	_create_azurite_deposits()
 	_create_landscape_details()
 	_create_asset_yard()
 	_create_vehicle()
@@ -125,7 +135,7 @@ func _configure_mobile_actions() -> void:
 		"move_left", "move_right", "move_forward", "move_back",
 		"cabin_left", "cabin_right", "boom_up", "boom_down",
 		"arm_up", "arm_down", "bucket_curl", "bucket_dump",
-		"camera_left", "camera_right", "camera_zoom_in", "camera_zoom_out", "dig_ground", "unload_soil", "switch_vehicle", "truck_bed_up", "truck_bed_down", "toggle_engine", "toggle_lights", "dozer_blade_lower", "dozer_blade_raise", "dozer_grade", "loader_arm_up", "loader_arm_down", "loader_bucket_curl", "loader_bucket_dump", "loader_scoop", "toggle_on_foot"
+		"camera_left", "camera_right", "camera_zoom_in", "camera_zoom_out", "dig_ground", "unload_soil", "switch_vehicle", "truck_bed_up", "truck_bed_down", "toggle_engine", "toggle_lights", "dozer_blade_lower", "dozer_blade_raise", "dozer_grade", "loader_arm_up", "loader_arm_down", "loader_bucket_curl", "loader_bucket_dump", "loader_scoop", "toggle_on_foot", "mine_azurite"
 	]
 	for action_name in mobile_actions:
 		if not InputMap.has_action(action_name):
@@ -274,6 +284,9 @@ func _dig_terrain(delta: float) -> void:
 func _try_unload_soil() -> void:
 	if unload_in_progress:
 		return
+ 	if vehicle == excavator_vehicle and bucket_load <= 0.001 and excavator_azurite > 0.001:
+		_try_transfer_azurite()
+		return
 	if vehicle == excavator_vehicle or vehicle == wheel_loader:
 		var source_load := bucket_load if vehicle == excavator_vehicle else loader_load
 		if source_load <= 0.0:
@@ -300,7 +313,7 @@ func _try_unload_soil() -> void:
 	else:
 		var delivery_point := Vector3(3.0, 0.0, -13.0)
 		var distance_to_delivery := Vector2(vehicle.global_position.x - delivery_point.x, vehicle.global_position.z - delivery_point.z).length()
-		if truck_load <= 0.0 or distance_to_delivery > 9.0 or dump_bed_angle < 0.45:
+		if (truck_load <= 0.0 and truck_azurite <= 0.0) or distance_to_delivery > 9.0 or dump_bed_angle < 0.45:
 			return
 		unload_in_progress = true
 		var delivery_tween := create_tween()
@@ -342,6 +355,11 @@ func _finish_truck_delivery() -> void:
 	truck_cargo_visual.visible = false
 	truck_cargo_visual.scale = Vector3.ONE
 	truck_cargo_visual.position.y = 0.72
+	if truck_azurite > 0.0:
+		azurite_sold += truck_azurite
+		mission_money += int(round(truck_azurite * azurite_sale_price))
+		truck_azurite = 0.0
+		truck_azurite_visual.visible = false
 	_update_mission_progress()
 	_update_soil_hud()
 
@@ -413,6 +431,8 @@ func _refresh_soil_visuals() -> void:
 		delivered_pile.scale = Vector3(0.4 + pile_fill * 1.4, 0.08 + pile_fill * 0.75, 0.4 + pile_fill * 1.2)
 
 func _update_soil_hud() -> void:
+	if azurite_label != null:
+		azurite_label.text = "AZURITA: ESCAVADEIRA %.1f/%.1f | CAMINHÃO %.1f/%.1f | VENDIDA %.1f m³" % [excavator_azurite, excavator_azurite_capacity, truck_azurite, truck_azurite_capacity, azurite_sold]
 	if soil_label != null:
 		soil_label.text = "ESCAVADEIRA: %.1f / %.1f | PÁ: %.1f / %.1f m³\nCAMINHÃO: %.1f / %.1f m³ | ENTREGUE: %.1f m³" % [bucket_load, bucket_capacity, loader_load, loader_capacity, truck_load, truck_capacity, delivered_soil]
 	if mission_label != null:
@@ -654,6 +674,10 @@ func _create_dump_truck() -> void:
 	truck_cargo_visual.position = Vector3(0, 0.72, 0.48)
 	truck_cargo_visual.visible = false
 	dump_bed_pivot.add_child(truck_cargo_visual)
+	truck_azurite_visual = _make_box("TruckAzuriteCargo", Vector3(1.5, 0.18, 1.8), Color(0.025, 0.55, 0.78))
+	truck_azurite_visual.position = Vector3(0.0, 1.02, 0.0)
+	truck_azurite_visual.visible = false
+	dump_bed_pivot.add_child(truck_azurite_visual)
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(2.6, 1.8, 5.1)
@@ -1190,6 +1214,11 @@ func _create_hud() -> void:
 	label.add_theme_font_size_override("font_size", 14)
 	panel.add_child(label)
 	root.add_child(panel)
+	azurite_label = Label.new()
+	azurite_label.position = Vector2(18, 282)
+	azurite_label.add_theme_font_size_override("font_size", 13)
+	azurite_label.add_theme_color_override("font_color", Color(0.35, 0.92, 1.0))
+	root.add_child(azurite_label)
 	soil_label = Label.new()
 	soil_label.text = "CAÇAMBA: 0.0 / 6.0 m³   |   ENTREGUE: 0.0 m³\nTOTAL ESCAVADO: 0.0 m³"
 	soil_label.position = Vector2(18, 150)
@@ -1230,6 +1259,7 @@ func _create_hud() -> void:
 		["FECHAR", "bucket_curl"], ["ABRIR", "bucket_dump"], ["CAVAR", "dig_ground"], ["CARREGAR / DESCARREGAR", "unload_soil"],
 		["ZOOM +", "camera_zoom_in"], ["ZOOM -", "camera_zoom_out"],
 		["LÂMINA ↓", "dozer_blade_lower"], ["LÂMINA ↑", "dozer_blade_raise"], ["NIVELAR", "dozer_grade"],
+		["MINERAR AZURITA", "mine_azurite"],
 		["BRAÇO PÁ +", "loader_arm_up"], ["BRAÇO PÁ -", "loader_arm_down"], ["FECHAR PÁ", "loader_bucket_curl"], ["ABRIR PÁ", "loader_bucket_dump"], ["RECOLHER", "loader_scoop"]
 	]
 	for i in range(controls.size()):
@@ -1263,6 +1293,77 @@ func _add_mobile_button(parent: Control, caption: String, action_name: String, b
 	button.button_down.connect(func(): Input.action_press(action_name))
 	button.button_up.connect(func(): Input.action_release(action_name))
 	parent.add_child(button)
+
+func _create_azurite_deposits() -> void:
+	azurite_deposit_root = Node3D.new()
+	azurite_deposit_root.name = "AzuriteMiningField"
+	add_child(azurite_deposit_root)
+	var locations := [Vector3(-58.0, 0.0, 42.0), Vector3(-66.0, 0.0, 48.0), Vector3(-52.0, 0.0, 54.0)]
+	for i in range(locations.size()):
+		var p: Vector3 = locations[i]
+		p.y = _terrain_height(p.x, p.z)
+		var deposit := Node3D.new()
+		deposit.name = "AzuriteDeposit_%02d" % i
+		deposit.position = p
+		azurite_deposit_root.add_child(deposit)
+		for j in range(9):
+			var ore := MeshInstance3D.new()
+			ore.name = "AzuriteOreFragment"
+			var mesh := SphereMesh.new()
+			mesh.radius = 0.35 + float((i + j) % 3) * 0.12
+			mesh.height = mesh.radius * 1.15
+			ore.mesh = mesh
+			var mat := StandardMaterial3D.new()
+			mat.albedo_color = [Color(0.025, 0.42, 0.62), Color(0.04, 0.68, 0.82), Color(0.08, 0.3, 0.55)][j % 3]
+			mat.metallic = 0.28
+			mat.roughness = 0.42
+			ore.material_override = mat
+			ore.position = Vector3(sin(float(j) * 2.2) * 1.15, 0.25 + float(j % 3) * 0.18, cos(float(j) * 1.7) * 1.05)
+			ore.scale = Vector3(1.0, 0.7, 0.85)
+			deposit.add_child(ore)
+		var amount := 18.0 + float(i) * 4.0
+		azurite_deposits.append({"root": deposit, "remaining": amount, "capacity": amount})
+
+func _mine_azurite(delta: float) -> void:
+	if excavator_azurite >= excavator_azurite_capacity:
+		return
+	var nearest := -1
+	var nearest_distance := 999.0
+	for i in range(azurite_deposits.size()):
+		var entry: Dictionary = azurite_deposits[i]
+		if float(entry["remaining"]) <= 0.01:
+			continue
+		var deposit := entry["root"] as Node3D
+		var distance := Vector2(vehicle.global_position.x - deposit.global_position.x, vehicle.global_position.z - deposit.global_position.z).length()
+		if distance < nearest_distance:
+			nearest_distance = distance
+			nearest = i
+	if nearest < 0 or nearest_distance > 8.0:
+		return
+	var selected: Dictionary = azurite_deposits[nearest]
+	var mined := minf(minf(delta * 0.85, float(selected["remaining"])), excavator_azurite_capacity - excavator_azurite)
+	excavator_azurite += mined
+	selected["remaining"] = float(selected["remaining"]) - mined
+	var fill := clampf(float(selected["remaining"]) / float(selected["capacity"]), 0.0, 1.0)
+	var deposit_root := selected["root"] as Node3D
+	deposit_root.scale = Vector3(0.45 + fill * 0.55, 0.35 + fill * 0.65, 0.45 + fill * 0.55)
+	for part in deposit_root.get_children():
+		if part is MeshInstance3D:
+			(part as MeshInstance3D).visible = fill > 0.03
+	_update_soil_hud()
+
+func _try_transfer_azurite() -> void:
+	var distance := Vector2(vehicle.global_position.x - dump_truck.global_position.x, vehicle.global_position.z - dump_truck.global_position.z).length()
+	if distance > 7.0 or truck_azurite >= truck_azurite_capacity:
+		return
+	var moved := minf(excavator_azurite, truck_azurite_capacity - truck_azurite)
+	if moved <= 0.0:
+		return
+	excavator_azurite -= moved
+	truck_azurite += moved
+	truck_azurite_visual.visible = true
+	truck_azurite_visual.scale = Vector3(0.75, 0.18 + truck_azurite / truck_azurite_capacity * 0.5, 0.65)
+	_update_soil_hud()
 
 func _create_site_props() -> void:
 	var road_material := Color(0.16, 0.17, 0.16)
@@ -1462,6 +1563,8 @@ func _physics_process(delta: float) -> void:
 	if vehicle == excavator_vehicle:
 		_animate_machinery(delta, input_dir)
 		_dig_terrain(delta)
+		if engine_running and Input.is_action_pressed("mine_azurite"):
+			_mine_azurite(delta)
 		if engine_running and Input.is_action_just_pressed("unload_soil"):
 			_try_unload_soil()
 	elif vehicle == wheel_loader:

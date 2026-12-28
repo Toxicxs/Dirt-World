@@ -294,6 +294,30 @@ func _run_physics_smoke_test() -> void:
 		push_error("SMOKE_TEST_FAIL: worker arms and legs did not animate while walking")
 		quit(1)
 		return
+	# Mineração independente de solo: extração, transferência ao caminhão e venda.
+	var deposit_entry: Dictionary = (scene.get("azurite_deposits") as Array)[0]
+	var deposit_root: Node3D = deposit_entry["root"] as Node3D
+	machine.global_position = deposit_root.global_position + Vector3(3.0, 0.9, 0.0)
+	var ore_before := float(deposit_entry["remaining"])
+	scene.call("_mine_azurite", 1.0)
+	if float(scene.get("excavator_azurite")) <= 0.1 or float(deposit_entry["remaining"]) >= ore_before:
+		push_error("SMOKE_TEST_FAIL: excavator did not extract azurite")
+		quit(1)
+		return
+	truck.global_position = machine.global_position + Vector3(4.0, 0.0, 0.0)
+	scene.call("_try_transfer_azurite")
+	if float(scene.get("truck_azurite")) <= 0.1 or float(scene.get("excavator_azurite")) > 0.01:
+		push_error("SMOKE_TEST_FAIL: azurite cargo transfer failed")
+		quit(1)
+		return
+	truck.global_position = Vector3(3.0, truck.global_position.y, -13.0)
+	var money_before := int(scene.get("mission_money"))
+	scene.call("_finish_truck_delivery")
+	if float(scene.get("truck_azurite")) > 0.01 or float(scene.get("azurite_sold")) <= 0.1 or int(scene.get("mission_money")) <= money_before:
+		push_error("SMOKE_TEST_FAIL: azurite sale reward failed")
+		quit(1)
+		return
+	print("SMOKE_TEST_AZURITE_PASS: extraction, separate truck cargo and sale reward verified")
 	print("SMOKE_TEST_WORKER_GAIT_PASS: articulated arms and legs animate in alternating gait")
 	print("SMOKE_TEST_PASS: terrain, excavator, engine lockout, headlights, four vehicle switching, bulldozer blade and wheel loader hydraulics, terrain scooping, truck transfer and drive, truck loading, soil delivery, worker proximity interaction and articulated worker gait verified at y=", machine.global_position.y)
 	quit(0)
