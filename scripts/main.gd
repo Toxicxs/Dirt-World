@@ -284,7 +284,7 @@ func _dig_terrain(delta: float) -> void:
 func _try_unload_soil() -> void:
 	if unload_in_progress:
 		return
- 	if vehicle == excavator_vehicle and bucket_load <= 0.001 and excavator_azurite > 0.001:
+	if vehicle == excavator_vehicle and bucket_load <= 0.001 and excavator_azurite > 0.001:
 		_try_transfer_azurite()
 		return
 	if vehicle == excavator_vehicle or vehicle == wheel_loader:
