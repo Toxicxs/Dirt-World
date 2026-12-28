@@ -1323,7 +1323,7 @@ func _show_main_menu() -> void:
 	_add_menu_button("MAPAS", Callable(self, "_show_map_menu"))
 	_add_menu_button("CONFIGURAÇÕES", Callable(self, "_show_settings_menu"))
 	var footer := Label.new()
-	footer.text = "ANDROID 0.9.26  •  ACESSO ANTECIPADO"
+	footer.text = "ANDROID 0.9.27  •  ACESSO ANTECIPADO"
 	footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	footer.add_theme_font_size_override("font_size", 11)
 	footer.add_theme_color_override("font_color", Color(0.58, 0.65, 0.59))
@@ -2420,6 +2420,11 @@ func _attach_playable_model(target: CharacterBody3D, model_path: String, target_
 	for mesh_node in mesh_nodes:
 		var mesh_instance := mesh_node as MeshInstance3D
 		if mesh_instance.mesh == null:
+			if mesh_instance == imported_scene:
+				imported_scene.free()
+				push_warning("Modelo jogável contém apenas nó MeshInstance3D vazio: " + model_path)
+				return
+			mesh_instance.free()
 			continue
 		mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		mesh_instance.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
