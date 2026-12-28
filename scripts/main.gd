@@ -21,6 +21,7 @@ var loader_tilt_pistons: Array[MeshInstance3D] = []
 var loader_arm_angle := 0.0
 var loader_bucket_angle := 0.0
 var loader_load := 0.0
+var loader_scoop_effect_count := 0
 var loader_capacity := 5.5
 var transfer_source: CharacterBody3D
 var transfer_initial_source_load := 0.0
@@ -899,12 +900,36 @@ func _loader_scoop_terrain(delta: float) -> void:
 		var amount := minf(removed * 0.045, loader_capacity - loader_load)
 		loader_load += amount
 		excavated_soil += amount
+		_spawn_loader_scoop_dust(loader_bucket.to_global(Vector3(0.0, -0.62, -0.88)))
 		loader_soil.visible = loader_load > 0.01
 		loader_soil.scale.y = maxf(0.05, loader_load / loader_capacity)
 		_refresh_soil_visuals()
 		_update_soil_hud()
 		_rebuild_terrain_mesh()
 		terrain_rebuild_timer = 0.28
+
+func _spawn_loader_scoop_dust(origin: Vector3) -> void:
+	# Torrões pequenos saltam da borda quando a lâmina da caçamba corta o solo.
+	loader_scoop_effect_count += 1
+	for i in range(5):
+		var particle := MeshInstance3D.new()
+		particle.name = "LoaderScoopDirtParticle"
+		var particle_mesh := SphereMesh.new()
+		particle_mesh.radius = 0.07 + float(i % 3) * 0.025
+		particle_mesh.height = particle_mesh.radius * 1.45
+		particle.mesh = particle_mesh
+		var particle_material := StandardMaterial3D.new()
+		particle_material.albedo_color = [Color(0.28, 0.17, 0.09), Color(0.38, 0.24, 0.12), Color(0.32, 0.20, 0.10)][i % 3]
+		particle_material.roughness = 1.0
+		particle.material_override = particle_material
+		add_child(particle)
+		particle.global_position = origin + Vector3((float(i) - 2.0) * 0.13, 0.02, 0.0)
+		var spread := Vector3((float(i) - 2.0) * 0.28, 0.35 + float(i % 2) * 0.12, -0.18 - float(i % 3) * 0.08)
+		var effect_tween := create_tween()
+		effect_tween.tween_property(particle, "global_position", particle.global_position + spread, 0.42).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		effect_tween.parallel().tween_property(particle, "scale", Vector3.ZERO, 0.46)
+		effect_tween.parallel().tween_property(particle, "transparency", 1.0, 0.46)
+		effect_tween.tween_callback(particle.queue_free)
 
 func _create_operator_character() -> void:
 	operator_root = Node3D.new()

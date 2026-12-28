@@ -205,6 +205,10 @@ func _run_physics_smoke_test() -> void:
 		push_error("SMOKE_TEST_FAIL: loader bucket soil mound did not render as multiple clumps")
 		quit(1)
 		return
+	if int(scene.get("loader_scoop_effect_count")) < 1:
+		push_error("SMOKE_TEST_FAIL: loader scoop did not trigger dirt particle effects")
+		quit(1)
+		return
 	# A pá deve conseguir transferir a carga diretamente ao caminhão.
 	truck.global_position = loader.global_position + Vector3(4.0, 0.0, 0.0)
 	scene.call("_try_unload_soil")
