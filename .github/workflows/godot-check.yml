@@ -28,6 +28,12 @@ jobs:
           done
           cd ../..
           du -sh assets/mint_machinery
+      - name: Generate CC0 game audio assets
+        run: |
+          python -m pip install --disable-pip-version-check --no-cache-dir "git+https://github.com/rudqlsdla/foleykit@main"
+          python scripts/generate_audio_assets.py
+          du -sh assets/audio
+
       - name: Import and validate project scripts
         run: |
           set -o pipefail
