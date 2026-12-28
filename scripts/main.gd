@@ -1265,7 +1265,7 @@ func _show_main_menu() -> void:
 	_add_menu_button("MAPAS", Callable(self, "_show_map_menu"))
 	_add_menu_button("CONFIGURAÇÕES", Callable(self, "_show_settings_menu"))
 	var footer := Label.new()
-	footer.text = "ANDROID 0.9.17  •  ACESSO ANTECIPADO"
+	footer.text = "ANDROID 0.9.19  •  ACESSO ANTECIPADO"
 	footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	footer.add_theme_font_size_override("font_size", 11)
 	footer.add_theme_color_override("font_color", Color(0.58, 0.65, 0.59))
@@ -1952,6 +1952,9 @@ func _save_game() -> void:
 		"loader_position": _vector3_to_save_array(wheel_loader.global_position),
 		"worker_position": _vector3_to_save_array(worker_player.global_position) if worker_player != null else [2.0, 1.0, 3.0],
 		"on_foot": on_foot,
+		"rain_enabled": rain_enabled,
+		"terrain_wetness": terrain_wetness,
+		"world_time_hours": world_time_hours,
 		"active_vehicle": vehicle.name if vehicle != null else "DetailedExcavator",
 		"bucket_load": bucket_load, "loader_load": loader_load, "truck_load": truck_load,
 		"excavator_azurite": excavator_azurite, "truck_azurite": truck_azurite,
@@ -2006,6 +2009,14 @@ func _load_game() -> void:
 	azurite_sold = maxf(0.0, float(data.get("azurite_sold", 0.0)))
 	mission_money = maxi(0, int(data.get("mission_money", 0)))
 	mission_index = clampi(int(data.get("mission_index", 0)), 0, MISSION_TARGETS.size())
+	rain_enabled = bool(data.get("rain_enabled", false))
+	terrain_wetness = clampf(float(data.get("terrain_wetness", 0.0)), 0.0, 1.0)
+	world_time_hours = fposmod(float(data.get("world_time_hours", 9.0)), 24.0)
+	if rain_particles != null:
+		rain_particles.emitting = rain_enabled
+		rain_particles.visible = rain_enabled
+	_update_weather(0.0)
+	_update_day_cycle(0.0)
 	var active_name := str(data.get("active_vehicle", "DetailedExcavator"))
 	if active_name == "PlayableDumpTruck":
 		vehicle = dump_truck

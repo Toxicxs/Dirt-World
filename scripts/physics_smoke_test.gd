@@ -444,6 +444,14 @@ func _run_physics_smoke_test() -> void:
 		push_error("SMOKE_TEST_FAIL: rain did not wet and darken terrain material")
 		quit(1)
 		return
+	var saved_wetness := float(scene.get("terrain_wetness"))
+	scene.call("_save_game")
+	scene.call("_toggle_rain")
+	scene.call("_load_game")
+	if not bool(scene.get("rain_enabled")) or not (scene.get("rain_particles") as GPUParticles3D).emitting or absf(float(scene.get("terrain_wetness")) - saved_wetness) > 0.001:
+		push_error("SMOKE_TEST_FAIL: save/load did not restore weather and wetness")
+		quit(1)
+		return
 	var old_time := float(scene.get("world_time_hours"))
 	scene.call("_update_day_cycle", 1.0)
 	if float(scene.get("world_time_hours")) <= old_time or scene.get("sun_light") == null:
