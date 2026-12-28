@@ -36,6 +36,7 @@ var dump_bed_angle := 0.0
 var truck_load := 0.0
 var truck_capacity := 18.0
 var azurite_deposits: Array[Dictionary] = []
+var azurite_deposit_root: Node3D
 var excavator_azurite := 0.0
 var excavator_azurite_capacity := 3.0
 var truck_azurite := 0.0
