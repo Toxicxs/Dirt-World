@@ -72,6 +72,7 @@ var camera_zoom_speed := 5.0
 var terrain_body: StaticBody3D
 var terrain_surface: MeshInstance3D
 var terrain_collision: CollisionShape3D
+var terrain_material: StandardMaterial3D
 var terrain_heights := PackedFloat32Array()
 var terrain_resolution := 49
 var terrain_step := WORLD_SIZE / 48.0
@@ -126,6 +127,13 @@ var worker_right_leg_pivot: Node3D
 var dust_cooldown := 0.0
 var dust_material: StandardMaterial3D
 var save_status_label: Label
+var sun_light: DirectionalLight3D
+var world_environment: WorldEnvironment
+var rain_particles: GPUParticles3D
+var rain_enabled := false
+var terrain_wetness := 0.0
+var world_time_hours := 9.0
+var day_cycle_speed := 0.018
 const SAVE_FILE_PATH := "user://dirt_world_save.json"
 const WORKER_VEHICLE_INTERACTION_DISTANCE := 4.5
 const MISSION_TARGETS := [6.0, 18.0, 36.0]
@@ -155,42 +163,51 @@ func _configure_mobile_actions() -> void:
 		"move_left", "move_right", "move_forward", "move_back",
 		"cabin_left", "cabin_right", "boom_up", "boom_down",
 		"arm_up", "arm_down", "bucket_curl", "bucket_dump",
-		"camera_left", "camera_right", "camera_zoom_in", "camera_zoom_out", "dig_ground", "unload_soil", "switch_vehicle", "truck_bed_up", "truck_bed_down", "toggle_engine", "toggle_lights", "dozer_blade_lower", "dozer_blade_raise", "dozer_grade", "loader_arm_up", "loader_arm_down", "loader_bucket_curl", "loader_bucket_dump", "loader_scoop", "toggle_on_foot", "mine_azurite", "save_game", "load_game"
+		"camera_left", "camera_right", "camera_zoom_in", "camera_zoom_out", "dig_ground", "unload_soil", "switch_vehicle", "truck_bed_up", "truck_bed_down", "toggle_engine", "toggle_lights", "dozer_blade_lower", "dozer_blade_raise", "dozer_grade", "loader_arm_up", "loader_arm_down", "loader_bucket_curl", "loader_bucket_dump", "loader_scoop", "toggle_on_foot", "mine_azurite", "save_game", "load_game", "toggle_rain"
 	]
 	for action_name in mobile_actions:
 		if not InputMap.has_action(action_name):
 			InputMap.add_action(action_name)
 
 func _create_environment() -> void:
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-48.0, -32.0, 0.0)
-	sun.light_energy = 1.15
-	sun.shadow_enabled = true
-	add_child(sun)
+	sun_light = DirectionalLight3D.new()
+	sun_light.rotation_degrees = Vector3(-48.0, -32.0, 0.0)
+	sun_light.light_energy = 1.15
+	sun_light.shadow_enabled = true
+	add_child(sun_light)
 
-	var world_env := WorldEnvironment.new()
+	world_environment = WorldEnvironment.new()
 	var environment := Environment.new()
 	environment.background_mode = Environment.BG_SKY
-	environment.sky = Sky.new()
+	var sky := Sky.new()
+	var sky_material := ProceduralSkyMaterial.new()
+	sky_material.sky_top_color = Color(0.16, 0.31, 0.52)
+	sky_material.sky_horizon_color = Color(0.62, 0.72, 0.82)
+	sky_material.ground_bottom_color = Color(0.12, 0.14, 0.12)
+	sky_material.ground_horizon_color = Color(0.42, 0.48, 0.42)
+	sky.sky_material = sky_material
+	environment.sky = sky
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = Color(0.62, 0.69, 0.78)
 	environment.ambient_light_energy = 0.55
 	environment.fog_enabled = true
 	environment.fog_light_color = Color(0.63, 0.68, 0.70)
 	environment.fog_density = 0.0018
-	world_env.environment = environment
-	add_child(world_env)
+	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	world_environment.environment = environment
+	add_child(world_environment)
+	_create_rain_system()
 
 func _create_ground() -> void:
 	terrain_body = StaticBody3D.new()
 	terrain_body.name = "DeformableConstructionTerrain"
 	terrain_surface = MeshInstance3D.new()
 	terrain_surface.name = "DiggableReliefSurface"
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color.WHITE
-	material.vertex_color_use_as_albedo = true
-	material.roughness = 1.0
-	terrain_surface.material_override = material
+	terrain_material = StandardMaterial3D.new()
+	terrain_material.albedo_color = Color.WHITE
+	terrain_material.vertex_color_use_as_albedo = true
+	terrain_material.roughness = 1.0
+	terrain_surface.material_override = terrain_material
 	terrain_body.add_child(terrain_surface)
 	terrain_collision = CollisionShape3D.new()
 	terrain_collision.name = "DeformableTerrainCollision"
@@ -683,7 +700,7 @@ func _create_vehicle_lights(target: Node3D) -> void:
 
 func _update_vehicle_status() -> void:
 	if vehicle_status_label != null:
-		vehicle_status_label.text = "MOTOR: %s  |  FARÓIS: %s" % ["LIGADO" if engine_running else "DESLIGADO", "LIGADOS" if work_lights_enabled else "DESLIGADOS"]
+		vehicle_status_label.text = "MOTOR: %s | FARÓIS: %s | %02d:%02d | CHUVA: %s" % ["LIGADO" if engine_running else "DESLIGADO", "LIGADOS" if work_lights_enabled else "DESLIGADOS", int(floor(world_time_hours)), int(floor(fposmod(world_time_hours, 1.0) * 60.0)), "SIM" if rain_enabled else "NÃO"]
 
 func _create_dump_truck() -> void:
 	dump_truck = CharacterBody3D.new()
@@ -1248,7 +1265,7 @@ func _show_main_menu() -> void:
 	_add_menu_button("MAPAS", Callable(self, "_show_map_menu"))
 	_add_menu_button("CONFIGURAÇÕES", Callable(self, "_show_settings_menu"))
 	var footer := Label.new()
-	footer.text = "ANDROID 0.9.16  •  ACESSO ANTECIPADO"
+	footer.text = "ANDROID 0.9.17  •  ACESSO ANTECIPADO"
 	footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	footer.add_theme_font_size_override("font_size", 11)
 	footer.add_theme_color_override("font_color", Color(0.58, 0.65, 0.59))
@@ -1370,6 +1387,7 @@ func _create_hud() -> void:
 	_add_mobile_button(root, "CARREGAR", "load_game", Vector2(viewport_size.x - 78.0, 18.0), Vector2(72.0, 42.0))
 	_add_mobile_button(root, "TROCAR", "switch_vehicle", Vector2(16.0, 66.0), Vector2(88.0, 42.0))
 	_add_mobile_button(root, "A PÉ / MÁQUINA", "toggle_on_foot", Vector2(110.0, 66.0), Vector2(132.0, 42.0))
+	_add_mobile_button(root, "CLIMA", "toggle_rain", Vector2(252.0, 66.0), Vector2(78.0, 42.0))
 	_add_mobile_button(root, "BASCULAR +", "truck_bed_up", Vector2(viewport_size.x - 118.0, viewport_size.y - 252.0), Vector2(106.0, 42.0))
 	_add_mobile_button(root, "BASCULAR -", "truck_bed_down", Vector2(viewport_size.x - 118.0, viewport_size.y - 206.0), Vector2(106.0, 42.0))
 	_add_mobile_button(root, "▲", "move_forward", Vector2(92, viewport_size.y - 174), Vector2(58, 50))
@@ -1706,6 +1724,8 @@ func _physics_process(delta: float) -> void:
 		_save_game()
 	if Input.is_action_just_pressed("load_game"):
 		_load_game()
+	if Input.is_action_just_pressed("toggle_rain"):
+		_toggle_rain()
 	if Input.is_action_just_pressed("toggle_on_foot"):
 		_toggle_on_foot()
 	if on_foot:
@@ -1722,6 +1742,7 @@ func _physics_process(delta: float) -> void:
 		input_dir = Vector2.ZERO
 	var forward_input := -input_dir.y
 	var active_speed := move_speed if vehicle == excavator_vehicle else (6.5 if vehicle == bulldozer else (7.0 if vehicle == wheel_loader else 8.0))
+	active_speed *= lerpf(1.0, 0.84, terrain_wetness)
 	if vehicle == excavator_vehicle or vehicle == bulldozer:
 		# Direção diferencial das esteiras.
 		if absf(input_dir.x) > 0.05:
@@ -1838,6 +1859,73 @@ func _physics_process(delta: float) -> void:
 		follow_camera.position.z = min(camera_max_distance, follow_camera.position.z + camera_zoom_speed * delta)
 
 
+
+func _process(delta: float) -> void:
+	if not game_started:
+		return
+	_update_day_cycle(delta)
+	_update_weather(delta)
+
+func _create_rain_system() -> void:
+	rain_particles = GPUParticles3D.new()
+	rain_particles.name = "ConstructionSiteRain"
+	rain_particles.amount = 240
+	rain_particles.lifetime = 1.35
+	rain_particles.emitting = false
+	rain_particles.visible = false
+	rain_particles.position = Vector3(0.0, 11.0, 0.0)
+	rain_particles.visibility_aabb = AABB(Vector3(-125.0, -14.0, -125.0), Vector3(250.0, 30.0, 250.0))
+	var rain_process := ParticleProcessMaterial.new()
+	rain_process.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	rain_process.emission_box_extents = Vector3(115.0, 2.0, 115.0)
+	rain_process.direction = Vector3(0.0, -1.0, 0.0)
+	rain_process.spread = 3.0
+	rain_process.initial_velocity_min = 17.0
+	rain_process.initial_velocity_max = 23.0
+	rain_process.gravity = Vector3(0.0, -5.0, 0.0)
+	rain_process.scale_min = 0.025
+	rain_process.scale_max = 0.04
+	rain_particles.process_material = rain_process
+	var rain_streak := QuadMesh.new()
+	rain_streak.size = Vector2(0.018, 0.42)
+	var rain_material := StandardMaterial3D.new()
+	rain_material.albedo_color = Color(0.56, 0.72, 0.88, 0.52)
+	rain_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	rain_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	rain_streak.material = rain_material
+	rain_particles.draw_pass_1 = rain_streak
+	add_child(rain_particles)
+
+func _toggle_rain() -> void:
+	rain_enabled = not rain_enabled
+	if rain_particles != null:
+		rain_particles.emitting = rain_enabled
+		rain_particles.visible = rain_enabled
+	_update_vehicle_status()
+
+func _update_weather(delta: float) -> void:
+	if rain_enabled:
+		terrain_wetness = minf(1.0, terrain_wetness + delta * 0.035)
+	else:
+		terrain_wetness = maxf(0.0, terrain_wetness - delta * 0.006)
+	if terrain_material != null:
+		var darkening := terrain_wetness * 0.2
+		terrain_material.albedo_color = Color(1.0 - darkening, 1.0 - darkening, 1.0 - darkening)
+		terrain_material.roughness = lerpf(1.0, 0.38, terrain_wetness)
+
+func _update_day_cycle(delta: float) -> void:
+	world_time_hours = fposmod(world_time_hours + delta * day_cycle_speed, 24.0)
+	var sun_height := sin((world_time_hours - 6.0) / 12.0 * PI)
+	var daylight := clampf(sun_height, 0.0, 1.0)
+	if sun_light != null:
+		sun_light.rotation_degrees = Vector3(-12.0 - daylight * 62.0, -32.0, 0.0)
+		sun_light.light_energy = lerpf(0.12, 1.2, daylight)
+		sun_light.light_color = Color(1.0, 0.72 + daylight * 0.25, 0.55 + daylight * 0.42)
+	if world_environment != null and world_environment.environment != null:
+		world_environment.environment.ambient_light_energy = lerpf(0.16, 0.68, daylight)
+		world_environment.environment.ambient_light_color = Color(0.22, 0.27, 0.42).lerp(Color(0.64, 0.69, 0.72), daylight)
+	if vehicle_status_label != null and not on_foot:
+		_update_vehicle_status()
 
 func _notification(what: int) -> void:
 	if (what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED) and game_started and excavator_vehicle != null:
