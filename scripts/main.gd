@@ -44,6 +44,8 @@ var truck_azurite_capacity := 12.0
 var azurite_label: Label
 var azurite_sold := 0.0
 var azurite_sale_price := 420.0
+var azurite_effect_cooldown := 0.0
+var azurite_effect_count := 0
 var truck_azurite_visual: MeshInstance3D
 var truck_cargo_visual: MeshInstance3D
 var truck_wheel_parts: Array[MeshInstance3D] = []
@@ -1310,14 +1312,16 @@ func _create_azurite_deposits() -> void:
 		for j in range(9):
 			var ore := MeshInstance3D.new()
 			ore.name = "AzuriteOreFragment"
-			var mesh := SphereMesh.new()
-			mesh.radius = 0.35 + float((i + j) % 3) * 0.12
-			mesh.height = mesh.radius * 1.15
+			var mesh := PrismMesh.new()
+			mesh.size = Vector3(0.48 + float((i + j) % 3) * 0.14, 0.62 + float(j % 4) * 0.16, 0.42 + float(j % 2) * 0.12)
 			ore.mesh = mesh
 			var mat := StandardMaterial3D.new()
 			mat.albedo_color = [Color(0.025, 0.42, 0.62), Color(0.04, 0.68, 0.82), Color(0.08, 0.3, 0.55)][j % 3]
-			mat.metallic = 0.28
-			mat.roughness = 0.42
+			mat.metallic = 0.48
+			mat.roughness = 0.24
+			mat.emission_enabled = true
+			mat.emission = Color(0.015, 0.12, 0.18)
+			mat.emission_energy_multiplier = 0.35
 			ore.material_override = mat
 			ore.position = Vector3(sin(float(j) * 2.2) * 1.15, 0.25 + float(j % 3) * 0.18, cos(float(j) * 1.7) * 1.05)
 			ore.scale = Vector3(1.0, 0.7, 0.85)
@@ -1351,7 +1355,38 @@ func _mine_azurite(delta: float) -> void:
 	for part in deposit_root.get_children():
 		if part is MeshInstance3D:
 			(part as MeshInstance3D).visible = fill > 0.03
+	azurite_effect_cooldown = maxf(0.0, azurite_effect_cooldown - delta)
+	if azurite_effect_cooldown <= 0.0:
+		_spawn_azurite_mining_effect(deposit_root.global_position + Vector3(0.0, 0.55, 0.0))
+		azurite_effect_cooldown = 0.24
 	_update_soil_hud()
+
+func _spawn_azurite_mining_effect(origin: Vector3) -> void:
+	# Fragmentos cristalinos saltam do veio quando a caçamba extrai minério.
+	for i in range(4):
+		var shard := MeshInstance3D.new()
+		shard.name = "Az uriteMiningShard"
+		var shard_mesh := PrismMesh.new()
+		shard_mesh.size = Vector3(0.12 + float(i % 2) * 0.06, 0.18 + float(i % 3) * 0.05, 0.11)
+		shard.mesh = shard_mesh
+		var shard_material := StandardMaterial3D.new()
+		shard_material.albedo_color = [Color(0.03, 0.55, 0.76), Color(0.08, 0.78, 0.9), Color(0.12, 0.35, 0.68)][i % 3]
+		shard_material.metallic = 0.5
+		shard_material.roughness = 0.22
+		shard_material.emission_enabled = true
+		shard_material.emission = Color(0.02, 0.28, 0.38)
+		shard_material.emission_energy_multiplier = 0.7
+		shard.material_override = shard_material
+		add_child(shard)
+		shard.global_position = origin
+		shard.rotation = Vector3(float(i) * 0.7, float(i) * 1.1, float(i) * 0.4)
+		var direction := Vector3(sin(float(i) * 2.1) * 0.75, 0.9 + float(i % 2) * 0.35, cos(float(i) * 1.7) * 0.65)
+		var tween := create_tween()
+		tween.tween_property(shard, "global_position", origin + direction * 0.72, 0.42).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tween.parallel().tween_property(shard, "rotation", shard.rotation + Vector3(2.2, 1.7, 2.8), 0.42)
+		tween.parallel().tween_property(shard, "scale", Vector3.ZERO, 0.44)
+		tween.tween_callback(shard.queue_free)
+	azurite_effect_count += 1
 
 func _try_transfer_azurite() -> void:
 	var distance := Vector2(vehicle.global_position.x - dump_truck.global_position.x, vehicle.global_position.z - dump_truck.global_position.z).length()

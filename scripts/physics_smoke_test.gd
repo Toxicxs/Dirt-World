@@ -304,6 +304,10 @@ func _run_physics_smoke_test() -> void:
 		push_error("SMOKE_TEST_FAIL: excavator did not extract azurite")
 		quit(1)
 		return
+	if int(scene.get("azurite_effect_count")) < 1:
+		push_error("SMOKE_TEST_FAIL: azurite mining crystal effects did not spawn")
+		quit(1)
+		return
 	truck.global_position = machine.global_position + Vector3(4.0, 0.0, 0.0)
 	scene.call("_try_transfer_azurite")
 	if float(scene.get("truck_azurite")) <= 0.1 or float(scene.get("excavator_azurite")) > 0.01:
