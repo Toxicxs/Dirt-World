@@ -116,14 +116,31 @@ func _run_physics_smoke_test() -> void:
 		quit(1)
 		return
 	var playable_models: Dictionary = scene.get("playable_model_roots")
+	var playable_metrics: Dictionary = scene.get("playable_model_metrics")
 	if playable_models.size() != 4:
 		push_error("SMOKE_TEST_FAIL: imported GLB models are not attached to all four playable machines")
 		quit(1)
 		return
 	for model_key in ["DetailedExcavator", "PlayableDumpTruck", "PlayableBulldozer", "PlayableWheelLoader"]:
 		var model_root := playable_models.get(model_key) as Node3D
-		if model_root == null or model_root.get_child_count() == 0:
-			push_error("SMOKE_TEST_FAIL: playable machine GLB visual root missing: " + model_key)
+		if model_root == null or model_root.get_node_or_null("ImportedPlayableMachineModel") == null:
+			push_error("SMOKE_TEST_FAIL: playable machine GLB alignment/root missing: " + model_key)
+			quit(1)
+			return
+		var model_data: Dictionary = playable_metrics.get(model_key, {})
+		var mesh_count := int(model_data.get("mesh_count", 0))
+		var model_bounds: Vector3 = model_data.get("world_bounds", Vector3.ZERO)
+		if mesh_count < 3 or model_bounds.length() < 1.0 or float(model_data.get("scale_factor", 0.0)) <= 0.0:
+			push_error("SMOKE_TEST_FAIL: playable machine GLB has invalid mesh count/scale/bounds: " + model_key)
+			quit(1)
+			return
+		var imported_meshes := model_root.find_children("*", "MeshInstance3D", true, false)
+		var visible_meshes := 0
+		for imported_mesh in imported_meshes:
+			if (imported_mesh as MeshInstance3D).visible:
+				visible_meshes += 1
+		if visible_meshes < 3:
+			push_error("SMOKE_TEST_FAIL: playable machine GLB has too few visible meshes: " + model_key)
 			quit(1)
 			return
 	var truck := scene.get_node_or_null("PlayableDumpTruck") as CharacterBody3D

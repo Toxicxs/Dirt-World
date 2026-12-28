@@ -10,6 +10,7 @@ var dump_truck: CharacterBody3D
 var bulldozer: CharacterBody3D
 var wheel_loader: CharacterBody3D
 var playable_model_roots: Dictionary = {}
+var playable_model_metrics: Dictionary = {}
 var loader_arm: Node3D
 var loader_bucket: Node3D
 var loader_soil: MeshInstance3D
@@ -1949,7 +1950,7 @@ func _switch_active_vehicle() -> void:
 
 
 func _attach_playable_model(target: CharacterBody3D, model_path: String, target_length: float, hide_procedural_parts: Array) -> void:
-	# O GLB passa a fazer parte do veículo controlável; colisão e mecanismos continuam no CharacterBody3D.
+	# Modelo importado visual; colisão e mecanismos articulados continuam no veículo.
 	if not ResourceLoader.exists(model_path):
 		push_warning("Modelo jogável ausente: " + model_path)
 		return
@@ -1957,38 +1958,59 @@ func _attach_playable_model(target: CharacterBody3D, model_path: String, target_
 	if packed == null:
 		push_warning("Não foi possível carregar modelo jogável: " + model_path)
 		return
-	var model := packed.instantiate() as Node3D
-	if model == null:
+	var imported_scene := packed.instantiate() as Node3D
+	if imported_scene == null:
 		push_warning("Modelo jogável não é Node3D: " + model_path)
 		return
-	model.name = "ImportedPlayableMachineModel"
-	target.add_child(model)
-	model.position = Vector3.ZERO
-	model.rotation = Vector3.ZERO
-	model.scale = Vector3.ONE
-	var bounds := _measure_model_bounds(model, model, Transform3D.IDENTITY)
+	var bounds := _measure_model_bounds(imported_scene, imported_scene, Transform3D.IDENTITY)
 	if bounds.size.length() < 0.01:
-		model.queue_free()
+		imported_scene.free()
 		push_warning("Modelo jogável sem malhas: " + model_path)
 		return
 	var horizontal_length := maxf(bounds.size.x, bounds.size.z)
-	if horizontal_length < 0.01:
-		model.queue_free()
+	if horizontal_length < 0.01 or target_length <= 0.0:
+		imported_scene.free()
 		push_warning("Dimensões inválidas no modelo jogável: " + model_path)
 		return
+	var mesh_nodes := imported_scene.find_children("*", "MeshInstance3D", true, false)
+	if imported_scene is MeshInstance3D:
+		mesh_nodes.append(imported_scene)
+	var visible_mesh_count := 0
+	for mesh_node in mesh_nodes:
+		var mesh_instance := mesh_node as MeshInstance3D
+		if mesh_instance.mesh == null:
+			continue
+		mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		mesh_instance.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		mesh_instance.layers = 1
+		visible_mesh_count += 1
+	if visible_mesh_count == 0:
+		imported_scene.free()
+		push_warning("GLB sem malhas renderizáveis: " + model_path)
+		return
 	var factor := target_length / horizontal_length
-	model.scale = Vector3.ONE * factor
-	model.position = Vector3(-bounds.get_center().x * factor, -bounds.position.y * factor, -bounds.get_center().z * factor)
+	var alignment := Node3D.new()
+	alignment.name = "ImportedModelAlignment"
+	target.add_child(alignment)
+	alignment.position = Vector3.ZERO
+	imported_scene.name = "ImportedPlayableMachineModel"
+	alignment.add_child(imported_scene)
+	imported_scene.position = Vector3(-bounds.get_center().x * factor, -bounds.position.y * factor, -bounds.get_center().z * factor)
+	imported_scene.scale = Vector3.ONE * factor
 	for part_name in hide_procedural_parts:
 		var old_part := target.find_child(str(part_name), true, false)
 		if old_part is VisualInstance3D:
 			(old_part as VisualInstance3D).visible = false
-	playable_model_roots[target.name] = model
-	var mesh_nodes := model.find_children("*", "MeshInstance3D", true, false)
-	if model is MeshInstance3D:
-		mesh_nodes.append(model)
-	if mesh_nodes.is_empty():
-		push_warning("GLB sem MeshInstance3D: " + model_path)
+	playable_model_roots[target.name] = alignment
+	playable_model_metrics[target.name] = {
+		"path": model_path,
+		"mesh_count": visible_mesh_count,
+		"source_bounds": bounds.size,
+		"world_bounds": bounds.size * factor,
+		"scale_factor": factor
+	}
+	if visible_mesh_count < 3:
+		push_warning("Modelo jogável possui poucas malhas: " + model_path + " (" + str(visible_mesh_count) + ")")
 
 func _measure_model_bounds(root_node: Node3D, current: Node, parent_transform: Transform3D) -> AABB:
 	var result := AABB()
