@@ -54,6 +54,9 @@ var mission_index := 0
 var mission_money := 0
 var game_started := false
 var title_overlay: Control
+var menu_content: VBoxContainer
+var selected_start_vehicle := "excavator"
+var target_fps := 60
 var operator_root: Node3D
 var operator_head: MeshInstance3D
 var operator_body: MeshInstance3D
@@ -656,73 +659,137 @@ func _create_title_screen() -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	title_overlay.add_child(center)
 	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(430, 390)
+	card.custom_minimum_size = Vector2(440, 520)
 	var card_style := StyleBoxFlat.new()
-	card_style.bg_color = Color(0.075, 0.105, 0.09, 0.98)
+	card_style.bg_color = Color(0.075, 0.105, 0.09, 0.99)
 	card_style.border_color = Color(0.88, 0.61, 0.12, 1.0)
 	card_style.set_border_width_all(2)
 	card_style.set_corner_radius_all(18)
 	card_style.content_margin_left = 28.0
 	card_style.content_margin_right = 28.0
-	card_style.content_margin_top = 26.0
-	card_style.content_margin_bottom = 26.0
+	card_style.content_margin_top = 24.0
+	card_style.content_margin_bottom = 24.0
 	card.add_theme_stylebox_override("panel", card_style)
 	center.add_child(card)
-	var content := VBoxContainer.new()
-	content.add_theme_constant_override("separation", 16)
-	card.add_child(content)
+	menu_content = VBoxContainer.new()
+	menu_content.add_theme_constant_override("separation", 11)
+	card.add_child(menu_content)
+	_show_main_menu()
+	add_child(title_overlay)
+
+func _clear_menu_content() -> void:
+	for child in menu_content.get_children():
+		child.queue_free()
+
+func _add_menu_heading(heading: String, description: String) -> void:
 	var title := Label.new()
-	title.text = "DIRT WORLD"
+	title.text = heading
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 38)
+	title.add_theme_font_size_override("font_size", 30)
 	title.add_theme_color_override("font_color", Color(1.0, 0.72, 0.12))
-	content.add_child(title)
-	var subtitle := Label.new()
-	subtitle.text = "SIMULADOR DE CONSTRUÇÃO 3D"
-	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	subtitle.add_theme_font_size_override("font_size", 15)
-	subtitle.add_theme_color_override("font_color", Color(0.78, 0.84, 0.78))
-	content.add_child(subtitle)
-	var description := Label.new()
-	description.text = "OPERE MÁQUINAS PESADAS\nESCAVE, TRANSPORTE E CUMPRA CONTRATOS\nEXPLORE O CANTEIRO DE OBRAS"
-	description.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	description.add_theme_font_size_override("font_size", 15)
-	description.add_theme_color_override("font_color", Color(0.88, 0.9, 0.84))
-	content.add_child(description)
-	var play := Button.new()
-	play.text = "JOGAR"
-	play.custom_minimum_size = Vector2(0, 62)
-	play.focus_mode = Control.FOCUS_NONE
-	play.mouse_filter = Control.MOUSE_FILTER_STOP
-	play.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
-	play.add_theme_font_size_override("font_size", 23)
-	var play_style := StyleBoxFlat.new()
-	play_style.bg_color = Color(0.83, 0.55, 0.07)
-	play_style.set_corner_radius_all(10)
-	play.add_theme_stylebox_override("normal", play_style)
-	var play_hover := StyleBoxFlat.new()
-	play_hover.bg_color = Color(1.0, 0.69, 0.12)
-	play_hover.set_corner_radius_all(10)
-	play.add_theme_stylebox_override("hover", play_hover)
-	# Inicia no pressionamento, sem depender da soltura do toque no Android.
-	play.button_down.connect(_start_game)
-	content.add_child(play)
+	menu_content.add_child(title)
+	var detail := Label.new()
+	detail.text = description
+	detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	detail.add_theme_font_size_override("font_size", 14)
+	detail.add_theme_color_override("font_color", Color(0.82, 0.87, 0.81))
+	menu_content.add_child(detail)
+
+func _add_menu_button(caption: String, callback: Callable, highlighted: bool = false) -> void:
+	var button := Button.new()
+	button.text = caption
+	button.custom_minimum_size = Vector2(0, 48)
+	button.focus_mode = Control.FOCUS_NONE
+	button.mouse_filter = Control.MOUSE_FILTER_STOP
+	button.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
+	button.add_theme_font_size_override("font_size", 17)
+	button.add_theme_color_override("font_color", Color(0.97, 0.97, 0.93))
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.48, 0.32, 0.07, 0.98) if highlighted else Color(0.12, 0.17, 0.14, 0.98)
+	style.border_color = Color(0.82, 0.59, 0.16, 0.95)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(9)
+	button.add_theme_stylebox_override("normal", style)
+	var pressed_style := style.duplicate() as StyleBoxFlat
+	pressed_style.bg_color = Color(0.68, 0.46, 0.08, 1.0)
+	button.add_theme_stylebox_override("pressed", pressed_style)
+	button.pressed.connect(callback)
+	menu_content.add_child(button)
+
+func _show_main_menu() -> void:
+	_clear_menu_content()
+	_add_menu_heading("DIRT WORLD", "SIMULADOR DE MÁQUINAS PESADAS\nEscolha uma área para continuar.")
+	var selected_name := "ESCAVADEIRA" if selected_start_vehicle == "excavator" else "CAMINHÃO BASCULANTE"
+	var selection := Label.new()
+	selection.text = "VEÍCULO INICIAL: " + selected_name
+	selection.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	selection.add_theme_color_override("font_color", Color(1.0, 0.82, 0.38))
+	menu_content.add_child(selection)
+	_add_menu_button("JOGAR", Callable(self, "_start_game"), true)
+	_add_menu_button("GARAGEM", Callable(self, "_show_garage_menu"))
+	_add_menu_button("MAPAS", Callable(self, "_show_map_menu"))
+	_add_menu_button("CONFIGURAÇÕES", Callable(self, "_show_settings_menu"))
 	var footer := Label.new()
-	footer.text = "VERSÃO ANDROID 0.5.3  •  ACESSO ANTECIPADO"
+	footer.text = "ANDROID 0.6.0  •  ACESSO ANTECIPADO"
 	footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	footer.add_theme_font_size_override("font_size", 11)
 	footer.add_theme_color_override("font_color", Color(0.58, 0.65, 0.59))
-	content.add_child(footer)
-	add_child(title_overlay)
+	menu_content.add_child(footer)
+
+func _show_garage_menu() -> void:
+	_clear_menu_content()
+	_add_menu_heading("GARAGEM", "Selecione com qual máquina deseja iniciar.")
+	var excavator_text := "✓ ESCAVADEIRA" if selected_start_vehicle == "excavator" else "ESCAVADEIRA"
+	var truck_text := "✓ CAMINHÃO BASCULANTE" if selected_start_vehicle == "truck" else "CAMINHÃO BASCULANTE"
+	_add_menu_button(excavator_text, Callable(self, "_choose_start_vehicle").bind("excavator"), selected_start_vehicle == "excavator")
+	_add_menu_button(truck_text, Callable(self, "_choose_start_vehicle").bind("truck"), selected_start_vehicle == "truck")
+	_add_menu_button("VOLTAR", Callable(self, "_show_main_menu"))
+
+func _choose_start_vehicle(vehicle_id: String) -> void:
+	selected_start_vehicle = vehicle_id
+	_show_garage_menu()
+
+func _show_map_menu() -> void:
+	_clear_menu_content()
+	_add_menu_heading("SELEÇÃO DE MAPA", "Área disponível nesta versão.")
+	_add_menu_button("CANTEIRO PRINCIPAL  •  DISPONÍVEL", Callable(self, "_show_main_menu"), true)
+	var future_maps := Label.new()
+	future_maps.text = "Novos ambientes, estradas e mapas serão adicionados nas próximas etapas."
+	future_maps.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	future_maps.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	future_maps.add_theme_color_override("font_color", Color(0.75, 0.79, 0.73))
+	menu_content.add_child(future_maps)
+	_add_menu_button("VOLTAR", Callable(self, "_show_main_menu"))
+
+func _show_settings_menu() -> void:
+	_clear_menu_content()
+	_add_menu_heading("CONFIGURAÇÕES", "Limite de quadros por segundo.")
+	_add_menu_button("30 FPS  •  ECONOMIA", Callable(self, "_set_target_fps").bind(30), target_fps == 30)
+	_add_menu_button("60 FPS  •  PADRÃO", Callable(self, "_set_target_fps").bind(60), target_fps == 60)
+	_add_menu_button("90 FPS  •  DESEMPENHO", Callable(self, "_set_target_fps").bind(90), target_fps == 90)
+	var current := Label.new()
+	current.text = "LIMITE ATUAL: %d FPS" % target_fps
+	current.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	current.add_theme_color_override("font_color", Color(1.0, 0.82, 0.38))
+	menu_content.add_child(current)
+	_add_menu_button("VOLTAR", Callable(self, "_show_main_menu"))
+
+func _set_target_fps(value: int) -> void:
+	target_fps = value
+	Engine.max_fps = value
+	_show_settings_menu()
 
 func _start_game() -> void:
 	if game_started:
 		return
 	game_started = true
+	if selected_start_vehicle == "truck" and vehicle == excavator_vehicle:
+		_switch_active_vehicle()
 	if title_overlay != null and is_instance_valid(title_overlay):
 		title_overlay.hide()
 		title_overlay.queue_free()
-	print("Dirt World: jogo iniciado pelo botão JOGAR.")
+	print("Dirt World: jogo iniciado pelo menu principal.")
 
 func _create_hud() -> void:
 	var layer := CanvasLayer.new()
@@ -735,7 +802,7 @@ func _create_hud() -> void:
 	panel.position = Vector2(16, 16)
 	panel.custom_minimum_size = Vector2(310, 122)
 	var label := Label.new()
-	label.text = "DIRT WORLD  |  ANDROID 0.5.1\nEscavadeira: cave e carregue o caminhão a até 7 m\nCaminhão: vá ao depósito, levante a caçamba e descarregue\nDireção: esquerda | hidráulicos e câmera: direita"
+	label.text = "DIRT WORLD  |  ANDROID 0.6.0\nEscavadeira: cave e carregue o caminhão a até 7 m\nCaminhão: vá ao depósito, levante a caçamba e descarregue\nDireção: esquerda | hidráulicos e câmera: direita"
 	label.add_theme_font_size_override("font_size", 14)
 	panel.add_child(label)
 	root.add_child(panel)
