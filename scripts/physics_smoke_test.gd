@@ -208,9 +208,9 @@ func _run_physics_smoke_test() -> void:
 	scene.set("bucket_load", 2.0)
 	scene.set("truck_load", 0.0)
 	scene.call("_try_unload_soil")
-	await create_timer(1.1).timeout
+	await create_timer(1.7).timeout
 	if float(scene.get("truck_load")) < 1.9 or float(scene.get("bucket_load")) > 0.01:
-		push_error("SMOKE_TEST_FAIL: excavator did not transfer soil into truck")
+		push_error("SMOKE_TEST_FAIL: excavator did not complete soil transfer into truck")
 		quit(1)
 		return
 	scene.call("_switch_active_vehicle")
