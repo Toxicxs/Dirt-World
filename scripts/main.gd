@@ -1266,7 +1266,7 @@ func _show_main_menu() -> void:
 	_add_menu_button("MAPAS", Callable(self, "_show_map_menu"))
 	_add_menu_button("CONFIGURAÇÕES", Callable(self, "_show_settings_menu"))
 	var footer := Label.new()
-	footer.text = "ANDROID 0.9.19  •  ACESSO ANTECIPADO"
+	footer.text = "ANDROID 0.9.21  •  ACESSO ANTECIPADO"
 	footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	footer.add_theme_font_size_override("font_size", 11)
 	footer.add_theme_color_override("font_color", Color(0.58, 0.65, 0.59))
@@ -1587,7 +1587,7 @@ func _create_rock_field() -> void:
 		var rock_radius := 0.55 + float(i % 4) * 0.18
 		var body := StaticBody3D.new()
 		body.name = "MineBoulder_%02d" % i
-		body.position = Vector3(x, _terrain_height(x, z) + rock_radius * 0.38, z)
+		body.position = Vector3(x, _terrain_height(x, z) + rock_radius * 0.72, z)
 		var rock := MeshInstance3D.new()
 		rock.name = "WeatheredBoulderMesh"
 		var rock_mesh := SphereMesh.new()
@@ -1605,9 +1605,8 @@ func _create_rock_field() -> void:
 		var collision := CollisionShape3D.new()
 		collision.name = "BoulderCollision"
 		var shape := SphereShape3D.new()
-		shape.radius = rock_radius * 1.05
+		shape.radius = rock_radius * 0.92
 		collision.shape = shape
-		collision.scale = Vector3(1.1, 0.85, 1.0)
 		body.add_child(collision)
 		rock_field.add_child(body)
 
