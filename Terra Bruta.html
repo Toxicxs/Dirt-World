@@ -548,6 +548,15 @@ function cab(o,x,y,z,w,h,d){
  rbox(o,x,y+h*.33,z-.15,.34,.4,.25,DARK,RUBBER,.1);blob(o,x,y+h*.63,z-.12,.14,.16,.14,SKIN,PAINT,0,1,true);
  blob(o,x,y+h*.71,z-.12,.17,.11,.17,AMBER,PAINT,0,2,true);
  for(const a of[-1,1]){rbox(o,x+a*(w/2-.2),y+h*.99,z+d/2+.02,.2,.12,.12,DARK);rbox(o,x+a*(w/2-.2),y+h*.99,z+d/2+.09,.14,.07,.03,LAMP,GLOW,.01);}
+ /* acabamento comum das cabines: limpador, retrovisores e puxadores */
+ rbox(o,x,y+h*.48,z+d*.5,.52,.035,.035,DARK,PAINT,.012);
+ rbox(o,x-.12,y+h*.51,z+d*.525,.28,.025,.025,CHROME,METALM,.008);
+ for(const a of[-1,1]){
+  rbox(o,x+a*(w/2+.045),y+h*.62,z+d*.2,.045,.22,.045,CHROME,METALM,.012);
+  rbox(o,x+a*(w/2+.09),y+h*.72,z+d*.2,.18,.13,.12,DARK,PAINT,.025);
+  rbox(o,x+a*(w/2+.09),y+h*.72,z+d*.27,.13,.08,.025,GLASS,GLASSM,.012);
+  rbox(o,x+a*(w/2+.025),y+h*.38,z+d*.12,.035,.1,.09,CHROME,METALM,.01);
+ }
  cyl(o,x,y+h+.1,z-d*.2,.1,.14,1,AMBER,GLOW,10);}
 function grille(o,x,y,z,w,h){rbox(o,x,y,z,w,h,.06,DARK,PAINT,.02);for(let i=0;i<6;i++)rbox(o,x,y-h/2+h*(i+.5)/6,z+.04,w*.88,h*.06,.03,STEEL,METALM,.005);}
 function exhaust(o,x,y,z){cyl(o,x,y,z,.11,.7,1,STEEL,METALM,12);cyl(o,x,y+.6,z,.075,.55,1,DARK,PAINT,10);rbox(o,x,y+.9,z-.02,.17,.05,.2,DARK);}
