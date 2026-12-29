@@ -1054,6 +1054,102 @@ function buildModels(){
   rbox(o,0,1.42,.1,.46,.1,.76,DARK,RUBBER,.08);blob(o,0,1.43,1.02,.17,.15,.12,LAMP,GLOW,0,32,true);
   cyl(o,.27,.83,-.62,.085,.72,2,CHROME,METALM,12);rbox(o,0,1.62,-.48,.42,.12,.7,DARK,RUBBER,.06);
  });
+ /* Acabamento mecânico unificado para toda a frota jogável */
+ addParts('dozer',o=>{
+  /* grade frontal profunda e conjunto de arrefecimento */
+  ellipsoid(o,0,1.43,1.36,.57,.25,.16,DARK,METALM,28,16);
+  for(let i=0;i<11;i++)rbox(o,-.46+i*.092,1.43,1.515,.025,.22,.025,CHROME,METALM,.008);
+  /* proteções de esteira e roletes externos legíveis */
+  for(const side of[-1,1]){
+   ellipsoid(o,side*1.08,.76,-.05,.18,.2,1.18,YEL2,PAINT,24,14);
+   for(let i=0;i<6;i++){
+    const z=-1.02+i*.38;
+    cyl(o,side*1.17,.58,z,.22,.12,0,DARK,METALM,18);
+    cyl(o,side*1.24,.58,z,.105,.14,0,STEEL,METALM,14);
+   }
+   for(let i=0;i<4;i++)rbox(o,side*.91,1.13,-1.05+i*.48,.12,.055,.25,CHROME,METALM,.02);
+  }
+  /* escape protegido e tampa de motor com linhas de separação */
+  cyl(o,.48,2.05,-.78,.105,.62,1,DARK,METALM,16);
+  cyl(o,.48,2.38,-.78,.13,.12,1,STEEL,METALM,14);
+  for(let i=0;i<5;i++)rbox(o,-.38+i*.19,1.72,-1.25,.12,.025,.045,DARK,METALM,.008);
+  /* reforços triangulares da lâmina */
+  for(const side of[-1,1]){
+   prism(o,[[1.15,.82],[1.58,.82],[1.45,1.28],[1.2,1.35]],side*.82,.12,YEL2,PAINT);
+   cyl(o,side*.9,1.02,1.05,.075,.16,0,CHROME,METALM,12);
+  }
+ });
+ addParts('truck',o=>{
+  /* para-brisa com moldura, teto e pala solar */
+  prism(o,[[1.82,2.68],[2.18,2.88],[2.57,2.67],[2.49,2.61],[2.02,2.61]],0,2.08,YEL2,PAINT);
+  for(const side of[-1,1]){
+   cyl(o,side*1.02,2.18,2.12,.045,.88,1,DARK,METALM,12);
+   cyl(o,side*1.02,2.18,2.12,.018,.82,1,CHROME,METALM,10);
+   /* degraus de acesso, tanque e paralamas */
+   rbox(o,side*1.17,.74,1.15,.42,.12,.68,DARK,METALM,.045);
+   rbox(o,side*1.18,.88,1.15,.34,.07,.55,CHROME,METALM,.025);
+   ellipsoid(o,side*1.13,.93,-.72,.36,.32,.78,DARK,METALM,24,14);
+   rbox(o,side*1.15,1.04,-.72,.44,.1,.82,STEEL,METALM,.04);
+   for(let i=0;i<4;i++)cyl(o,side*1.28,.92,-1.55+i*.42,.035,.08,0,CHROME,METALM,8);
+   /* espelhos com braços metálicos */
+   cyl(o,side*1.34,2.12,1.9,.025,.52,1,CHROME,METALM,8);
+   rbox(o,side*1.36,2.37,1.9,.12,.25,.36,DARK,METALM,.035);
+   rbox(o,side*1.36,2.37,1.71,.08,.18,.025,GLASS,GLASSM,.01);
+  }
+  /* travessas estruturais e dobradiças da caçamba */
+  for(let z=-1.8;z<1.7;z+=.42)rbox(o,0,.93,z,1.86,.07,.09,STEEL,METALM,.018);
+  for(const side of[-1,1])for(let i=0;i<5;i++){
+   rbox(o,side*1.17,1.34,-.05+i*.48,.06,.62,.09,YEL2,PAINT,.018);
+  }
+  rbox(o,0,.48,-.18,1.18,.14,.22,DARK,METALM,.035);
+ });
+ addParts('bed',o=>{
+  /* reforços longitudinais e dobradiças da tampa traseira */
+  for(const side of[-1,1]){
+   rbox(o,side*1.04,.36,1.62,.08,.08,3.0,STEEL,METALM,.02);
+   for(let i=0;i<7;i++)rbox(o,side*1.19,.86,.22+i*.46,.045,.12,.12,CHROME,METALM,.012);
+  }
+  for(const x of[-.72,0,.72])cyl(o,x,.16,-.02,.075,.16,0,DARK,METALM,12);
+  /* piso interno segmentado e reforço de borda */
+  for(let z=.2;z<3.1;z+=.38)rbox(o,0,.37,z,1.92,.035,.045,STEEL,METALM,.008);
+ });
+ addParts('rollerBody',o=>{
+  /* capô dianteiro arredondado e grelha de ventilação */
+  ellipsoid(o,0,1.54,.83,.72,.43,.62,YEL,PAINT,30,18);
+  ellipsoid(o,0,1.38,1.18,.59,.28,.18,DARK,METALM,26,16);
+  for(let i=0;i<9;i++)rbox(o,-.36+i*.09,1.39,1.285,.025,.19,.025,CHROME,METALM,.008);
+  /* guarda-lamas e suportes do tambor */
+  for(const side of[-1,1]){
+   prism(o,[[-.95,1.12],[-.55,1.12],[-.48,1.58],[-.72,1.72],[-.98,1.5]],side*.93,.12,YEL2,PAINT);
+   cyl(o,side*.96,.78,.42,.12,.24,0,STEEL,METALM,14);
+   cyl(o,side*.96,.78,.42,.065,.26,0,DARK,METALM,12);
+   rbox(o,side*.82,1.16,-.72,.14,.16,.42,CHROME,METALM,.035);
+   for(let i=0;i<3;i++)rbox(o,side*.82,1.32,-.84+i*.12,.045,.025,.06,AMBER,GLOW,.008);
+  }
+  /* plataforma, corrimãos e degraus do operador */
+  rbox(o,0,1.42,-.98,1.05,.12,.52,DARK,METALM,.04);
+  for(const side of[-1,1]){
+   cyl(o,side*.55,1.78,-.98,.025,.62,1,CHROME,METALM,8);
+   cyl(o,side*.55,2.08,-.98,.025,1.1,2,CHROME,METALM,8);
+   rbox(o,side*.57,1.47,-.92,.12,.07,.42,YEL2,PAINT,.02);
+  }
+ });
+ addParts('bike',o=>{
+  /* motor, radiador e escapamento com volumes separados */
+  ellipsoid(o,0,.78,-.12,.31,.32,.43,DARK,METALM,24,16);
+  rbox(o,0,.82,-.18,.48,.32,.48,STEEL,METALM,.08);
+  for(let i=0;i<7;i++)rbox(o,-.19+i*.063,.83,.08,.025,.24,.025,DARK,METALM,.008);
+  cyl(o,.34,.78,-.62,.085,.72,2,CHROME,METALM,12);
+  cyl(o,.34,.78,-.98,.12,.2,2,DARK,METALM,14);
+  /* protetores de mão, pedaleiras e iluminação traseira */
+  for(const side of[-1,1]){
+   cyl(o,side*.34,1.36,.83,.035,.44,2,DARK,METALM,10);
+   rbox(o,side*.34,1.37,.98,.2,.07,.1,STEEL,METALM,.025);
+   rbox(o,side*.24,.56,-.38,.16,.08,.28,CHROME,METALM,.02);
+   cyl(o,side*.18,.94,-.58,.035,.12,0,AMBER,GLOW,10);
+  }
+  blob(o,0,1.2,-.88,.13,.1,.08,RED,GLOW,0,18,true);
+ });
  MS={};for(const k in M_)MS[k]=mesh(M_[k]);
  
 }
