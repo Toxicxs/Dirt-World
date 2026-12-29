@@ -425,9 +425,11 @@ function update(dt){
     if(n===0||n===1){
      /* esteiras empurram pedras para fora do caminho; a escavadeira desloca
         em etapas e sente mais resistência quando está carregada. */
-     const overlap=m.r+r.s-d,push=n===0?1:.72,resistance=n===0?2:r.s*.55+.9;
-     r.x=clamp(r.x+dx/d*overlap*push,2,SIZE-3);r.z=clamp(r.z+dz/d*overlap*push,2,SIZE-3);
-     m.v*=n===0?1-dt*r.s*2:clamp(1-dt*resistance*(1+load*.35),.9,1);
+     const overlap=m.r+r.s-d,resistance=n===0?2:r.s*.55+.9;
+     /* separa a pedra completamente do volume da esteira; a perda de
+        velocidade usa amortecimento exponencial, estável em qualquer FPS. */
+     r.x=clamp(r.x+dx/d*overlap,2,SIZE-3);r.z=clamp(r.z+dz/d*overlap,2,SIZE-3);
+     m.v*=Math.exp(-resistance*(1+load*.35)*dt);
     }else bump(r.x,r.z,m.r+r.s);}}
   if(n!==3)suspend(m,n,dt,(m.v-u0)/Math.max(dt,.001),da/Math.max(dt,.001));
   if(n===3){const g=height(m.x,m.z),climb=(g-m.y)/Math.max(dt,.001);
