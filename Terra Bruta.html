@@ -1118,7 +1118,7 @@ for(let i=0;i<6;i++)PROPS.push(['fence',52+i*2.5,106,0,1,.9]);
 for(let i=0;i<4;i++)PROPS.push(['fence',14,92+i*2.5,1.5708,1,.9]);
 let DECOR=null;
 function decor(){DECOR=[];for(let i=0;i<1450;i++){const h=q=>{const v=Math.sin(i*q)*43758.5;return v-Math.floor(v);},x=3+h(12.9)*(N-6),z=3+h(78.2)*(N-6);
-  if([DEPOT,QUARRY,CRUSHER,{x:64,z:92,r:11}].some(p=>Math.hypot(x-p.x,z-p.z)<p.r+1))continue;DECOR.push([i%3===0?'bush':'flowers',x,z,h(3.3)*6.28,.6+h(7.7)*.7]);}}
+  if([...SELLERS,QUARRY,CRUSHER,{x:64,z:92,r:11}].some(p=>Math.hypot(x-p.x,z-p.z)<p.r+1))continue;DECOR.push([i%3===0?'bush':'flowers',x,z,h(3.3)*6.28,.6+h(7.7)*.7]);}}
 function extras(cx,cz){
  if(!DECOR)decor();
  for(const [name,x,z,a,k] of DECOR){if(Math.hypot(x-cx,z-cz)>48)continue;const i=I(Math.round(x),Math.round(z));if(Math.abs(BASE[i]-H[i])>.1||G[i]>.1)continue;
