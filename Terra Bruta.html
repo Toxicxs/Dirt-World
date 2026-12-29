@@ -325,7 +325,7 @@ function contactGrip(m,n){const P=DYN[n],sn=Math.sin(m.a),cs=Math.cos(m.a),px=Ma
  const pts=[[0,0],[P.len*.72,0],[-P.len*.72,0],[0,(P.width||1)*.78],[0,-(P.width||1)*.78]];
  let totalGrip=0;
  for(const [f,l] of pts){const x=m.x+sn*f+px*l,z=m.z+cs*f+pz*l,ix=I(Math.round(x),Math.round(z));
-  const gr=sample(G,x,z),mud=wet*(1-gr),mat=matAt(ix);
+  const waterDepth=sample(W,x,z),mud=clamp(waterDepth*2.5+(wet-.1)*.55,0,1),mat=matAt(ix);
   const loss=(mat===SAND?.14:mat===CLAY?wet*.3:0)*(n===0?.4:1)
    +sample(PUD,x,z)*(n===0?.15:.4)+sample(LOOSE,x,z)*(n===0?.05:.15)
    +mud*(1-sample(COMP,x,z)*.5)*(n===0?.2:n===3?.65:n===4?.35:.5);
