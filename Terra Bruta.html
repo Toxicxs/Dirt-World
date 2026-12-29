@@ -319,6 +319,20 @@ function ground(v,len,width=1){const s=Math.sin(v.a),c=Math.cos(v.a),cx=Math.cos
  const fl=h(len,width),fr=h(len,-width),bl=h(-len,width),br=h(-len,-width);
  const front=(fl+fr)*.5,back=(bl+br)*.5,right=(fl+bl)*.5,left=(fr+br)*.5;
  return[(fl+fr+bl+br)*.25,Math.atan(clamp((front-back)/(2*len),-.7,.7)),Math.atan(clamp((right-left)/(2*width),-.5,.5))];}
+/* aderência média nos pontos reais de apoio: uma roda na lama não deve
+   receber a mesma tração que outra apoiada em solo firme. */
+function contactGrip(m,n){const P=DYN[n],sn=Math.sin(m.a),cs=Math.cos(m.a),px=Math.cos(m.a),pz=-Math.sin(m.a);
+ const pts=[[0,0],[P.len*.72,0],[-P.len*.72,0],[0,(P.width||1)*.78],[0,-(P.width||1)*.78]];
+ let totalGrip=0;
+ for(const [f,l] of pts){const x=m.x+sn*f+px*l,z=m.z+cs*f+pz*l,ix=I(Math.round(x),Math.round(z));
+  const gr=sample(G,x,z),mud=wet*(1-gr),mat=matAt(ix);
+  const loss=(mat===SAND?.14:mat===CLAY?wet*.3:0)*(n===0?.4:1)
+   +sample(PUD,x,z)*(n===0?.15:.4)+sample(LOOSE,x,z)*(n===0?.05:.15)
+   +mud*(1-sample(COMP,x,z)*.5)*(n===0?.2:n===3?.65:n===4?.35:.5);
+  totalGrip+=1-loss;
+ }
+ return clamp(totalGrip/pts.length,.18,1);
+}
 /* molas: o corpo balança, empina ao arrancar, mergulha ao frear e inclina na curva */
 function suspend(m,n,dt,acc,yaw){const P=DYN[n],g=ground(m,P.len,P.width||1);
  const t=[g[0],g[1]+clamp(acc*.012,-.09,.09),g[2]+clamp(yaw*m.v*.009,-.1,.1)];
@@ -344,10 +358,10 @@ function update(dt){
  const fwd=thr=clamp(-joy.y+((keys.w||keys.arrowup)?1:0)-((keys.s||keys.arrowdown)?1:0),-1,1);
  const steer=clamp(-joy.x+((keys.a||keys.arrowleft)?1:0)-((keys.d||keys.arrowright)?1:0),-1,1);
  for(let n=0;n<V.length;n++){const m=V[n],f=n===cur?fwd:0,s=n===cur?steer:0;
-  const gr=sample(G,m.x,m.z),mud=wet*(1-gr),sx=Math.sin(m.a),cz=Math.cos(m.a);
+  const sx=Math.sin(m.a),cz=Math.cos(m.a);
   const slope=(height(m.x+sx,m.z+cz)-height(m.x-sx,m.z-cz))/2;
   const air=n===3&&m.y>height(m.x,m.z)+.15;
-  const here=matAt(I(Math.round(m.x),Math.round(m.z))),k=1-(here===SAND?.14:here===CLAY?wet*.3:0)*(n===0?.4:1)-sample(PUD,m.x,m.z)*(n===0?.15:.4)-sample(LOOSE,m.x,m.z)*(n===0?.05:.15)-mud*(1-sample(COMP,m.x,m.z)*.5)*(n===0?.2:n===3?.65:n===4?.35:.5);if(n===cur)grip=k;
+  const k=contactGrip(m,n);if(n===cur)grip=k;
   const P=DYN[n],load=m.cap?total(m.load)/m.cap:0,heavy=1+load*P.mass,oa=m.a,ox=m.x,oz=m.z;
   const u0=m.v,side0=m.side||0;
   /* velocidade no mundo, para a inércia sobreviver à curva */
