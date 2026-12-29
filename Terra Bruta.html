@@ -291,10 +291,10 @@ let resetArm=false;$('reset').onclick=()=>{if(!resetArm){resetArm=true;$('reset'
 /* ---------- salvar ---------- */
 const enc=a=>{const u=new Uint8Array(a.buffer);let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s);};
 const dec=(s,a)=>{const b=atob(s),src=new Uint8Array(b.length);for(let i=0;i<src.length;i++)src[i]=b.charCodeAt(i);const dst=new Uint8Array(a.buffer);if(src.length===dst.length){dst.set(src);return;}const oldN=Math.sqrt(src.length/a.BYTES_PER_ELEMENT)|0;if(oldN*oldN*a.BYTES_PER_ELEMENT!==src.length||oldN>N)return;const old=new a.constructor(oldN*oldN);new Uint8Array(old.buffer).set(src);for(let z=0;z<oldN;z++)a.set(old.subarray(z*oldN,(z+1)*oldN),z*N);};
-function save(){try{localStorage.setItem(KEY,JSON.stringify({H:enc(H),G:enc(G),R:enc(R),W:enc(W),MT:enc(MT),COMP:enc(COMP),LOOSE:enc(LOOSE),trees:trees.filter(t=>!t.fall),rocks:V[1].rock?rocks.concat(V[1].rock):rocks,flags,money,stats,done,best,stumps,
+function save(){try{localStorage.setItem(KEY,JSON.stringify({H:enc(H),G:enc(G),R:enc(R),W:enc(W),MT:enc(MT),COMP:enc(COMP),LOOSE:enc(LOOSE),crusherStock,crushJobs,trees:trees.filter(t=>!t.fall),rocks:V[1].rock?rocks.concat(V[1].rock):rocks,flags,money,stats,done,best,stumps,
  V:V.map(v=>({x:v.x,z:v.z,a:v.a,load:v.load}))}));}catch(e){}}
 function restore(){try{const s=JSON.parse(localStorage.getItem(KEY));if(!s)return;dec(s.H,H);dec(s.G,G);dec(s.R,R);if(s.W)dec(s.W,W);if(s.MT)dec(s.MT,MT);if(s.COMP)dec(s.COMP,COMP);if(s.LOOSE)dec(s.LOOSE,LOOSE);
- ({trees,rocks,flags,money,stats,done}=s);best=s.best||0;stumps=s.stumps||[];s.V.forEach((v,i)=>Object.assign(V[i],v));V[3].y=height(V[3].x,V[3].z);}catch(e){}}
+ ({trees,rocks,flags,money,stats,done}=s);if(Array.isArray(s.crusherStock))crusherStock=s.crusherStock.slice(0,3).map(q=>Math.max(0,Number(q)||0));if(Array.isArray(s.crushJobs))crushJobs=s.crushJobs.filter(j=>j&&j.type>=1&&j.type<=3&&j.qty>0&&j.t>0).slice(0,6);best=s.best||0;stumps=s.stumps||[];s.V.forEach((v,i)=>Object.assign(V[i],v));V[3].y=height(V[3].x,V[3].z);}catch(e){}}
 
 /* ---------- simulação ---------- */
 const GOALS=[['Derrube 10 árvores',()=>stats.trees,10,200],['Recolha 3 pedras',()=>stats.rocks,3,200],
