@@ -318,8 +318,17 @@ function ground(v,len){const s=Math.sin(v.a),c=Math.cos(v.a);
 function suspend(m,n,dt,acc,yaw){const P=DYN[n],g=ground(m,P.len);
  const t=[g[0],g[1]+clamp(acc*.012,-.09,.09),g[2]+clamp(yaw*m.v*.009,-.1,.1)];
  if(!m.sus)m.sus={p:g.slice(),v:[0,0,0]};const q=m.sus;
- for(let i=0;i<3;i++){q.v[i]+=((t[i]-q.p[i])*P.k-q.v[i]*P.c)*dt;q.p[i]+=q.v[i]*dt;}
- if(q.p[0]<g[0]-.18){q.p[0]=g[0]-.18;q.v[0]=Math.max(0,q.v[0]);}}
+ /* subpassos evitam que quedas bruscas de FPS no celular façam a suspensão
+    atravessar o terreno ou oscilar demais; a mola continua usando tempo real. */
+ const steps=Math.max(1,Math.min(12,Math.ceil(dt*60))),h=dt/steps;
+ for(let step=0;step<steps;step++){
+  for(let i=0;i<3;i++){
+   q.v[i]+=((t[i]-q.p[i])*P.k-q.v[i]*P.c)*h;
+   q.p[i]+=q.v[i]*h;
+  }
+  if(q.p[0]<g[0]-.18){q.p[0]=g[0]-.18;q.v[0]=Math.max(0,q.v[0]);}
+ }
+}
 function update(dt){
  clock+=dt;for(let i=crushJobs.length-1;i>=0;i--){const job=crushJobs[i];job.t-=dt;if(job.t<=0){crusherStock[job.type-1]+=job.qty;crushJobs.splice(i,1);sfx('coin');say(`Britagem concluída: ${['ferro','cobre','ouro'][job.type-1]} pronto para carregar.`);}}for(let i=charges.length-1;i>=0;i--){charges[i].t-=dt;if(charges[i].t<=0){const c=charges.splice(i,1)[0];detonate(c);}}weatherT-=dt;if(weatherT<0){rain=rain?0:1;weatherT=rain?35:100;say(rain?'Vem chuva!':'O tempo abriu.');}
  wet=clamp(wet+(rain?dt/18:-dt/70),.1,1);
