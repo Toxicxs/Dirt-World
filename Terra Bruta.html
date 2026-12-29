@@ -82,23 +82,23 @@ const I=(x,z)=>z*N+x;
 function vnoise(x,z){const h=(a,b)=>{const s=Math.sin(a*127.1+b*311.7)*43758.5453;return s-Math.floor(s)};
  const xi=Math.floor(x),zi=Math.floor(z),u=x-xi,v=z-zi,f=t=>t*t*(3-2*t);
  return (h(xi,zi)*(1-f(u))+h(xi+1,zi)*f(u))*(1-f(v))+(h(xi,zi+1)*(1-f(u))+h(xi+1,zi+1)*f(u))*f(v);}
-const DEPOT={x:28,z:100,r:8}, QUARRY={x:100,z:100,r:9};
+const DEPOT={x:28,z:100,r:8}, QUARRY={x:100,z:100,r:9}, CRUSHER={x:86,z:88,r:6.5};
 const DEPOSITS=[{x:34,z:30,r:8},{x:92,z:26,r:9},{x:106,z:62,r:6}];
 let stumps=[],trees=[],rocks=[],flags=[],money=0,stats={trees:0,rocks:0,ore:0,road:0,lap:0},done=[];
 function generate(){
  seed=7;stumps=[];trees=[];rocks=[];flags=[];money=0;done=[];stats={trees:0,rocks:0,ore:0,road:0,lap:0};
  for(let z=0;z<N;z++)for(let x=0;x<N;x++){
   let h=4+vnoise(x/22,z/22)*4+vnoise(x/8,z/8)*1.1;
-  for(const [p,base] of [[DEPOT,5.5],[QUARRY,5.5],[{x:64,z:92,r:10},5.6]]){
+  for(const [p,base] of [[DEPOT,5.5],[QUARRY,5.5],[CRUSHER,5.5],[{x:64,z:92,r:10},5.6]]){
    const d=Math.hypot(x-p.x,z-p.z),t=clamp((d-p.r)/9,0,1);h=h*t+base*(1-t);}
   const i=I(x,z);{const d=Math.hypot(x-POND.x,z-POND.z);if(d<POND.r+4){const t=clamp((POND.r+4-d)/5,0,1);h=h*(1-t)+(5.6-clamp((POND.r-d)/4,0,1)*1.1)*t;}}H[i]=BASE[i]=h;MT[i]=0;W[i]=0;G[i]=0;R[i]=0;COMP[i]=0;const dep=DEPOSITS.findIndex(p=>Math.hypot(x-p.x,z-p.z)<p.r);ORE[i]=dep>=0?1:0;ORETYPE[i]=dep>=0?dep+1:0;
   if(Math.hypot(x-QUARRY.x,z-QUARRY.z)<QUARRY.r)G[i]=1;
  }
- const free=(x,z,m)=>[DEPOT,QUARRY,POND,{x:64,z:92,r:12}].every(p=>Math.hypot(x-p.x,z-p.z)>p.r+m);
+ const free=(x,z,m)=>[DEPOT,QUARRY,CRUSHER,POND,{x:64,z:92,r:12}].every(p=>Math.hypot(x-p.x,z-p.z)>p.r+m);
  while(trees.length<420){const x=3+rnd()*(N-6),z=3+rnd()*(N-6);
   if(free(x,z,3)&&vnoise(x/17+9,z/17)>.42)trees.push({x,z,s:.8+rnd()*.7,fall:0,dir:0});}
  for(let k=0;k<260;k++)water();
- while(rocks.length<110){const x=3+rnd()*(N-6),z=3+rnd()*(N-6);if(free(x,z,2))rocks.push({x,z,s:.45+rnd()*.6});}
+ while(rocks.length<110){const x=3+rnd()*(N-6),z=3+rnd()*(N-6);if(free(x,z,2)){const near=DEPOSITS.map((p,i)=>[Math.hypot(x-p.x,z-p.z),i]).sort((a,b)=>a[0]-b[0])[0],oreType=near[0]<18?near[1]+1:1+Math.floor(rnd()*3);rocks.push({x,z,s:.45+rnd()*.6,oreType});}}
 }
 function sample(A,x,z){x=clamp(x,0,N-1.001);z=clamp(z,0,N-1.001);const xi=x|0,zi=z|0,u=x-xi,v=z-zi,i=I(xi,zi);
  return (A[i]*(1-u)+A[i+1]*u)*(1-v)+(A[i+N]*(1-u)+A[i+N+1]*u)*v;}
@@ -151,7 +151,7 @@ function knockTree(t,dir){if(t.fall)return;sfx('tree');t.fall=.01;t.dir=dir;stat
 const held={};
 function actions(){const v=V[cur];
  if(cur===0)return[['blade',blade?'Lâmina baixa':'Lâmina alta'],['drop','Soltar terra']];
- if(cur===1)return[['bucket',total(v.load)>.1||v.rock?'Despejar':'Cavar'],['armR','Braço ⟳'],['armL','⟲ Braço'],['reach',v.reach>4?'Encolher':'Esticar']];
+ if(cur===1)return[['bucket',v.rock&&Math.hypot(v.x-CRUSHER.x,v.z-CRUSHER.z)<CRUSHER.r+3?'Britar pedra':total(v.load)>.1||v.rock?'Despejar':'Cavar'],['armR','Braço ⟳'],['armL','⟲ Braço'],['reach',v.reach>4?'Encolher':'Esticar']];
  if(cur===2)return[['tip','Descarregar'],['gravel','Carregar cascalho']];
  if(cur===4)return[];
  return[['flag','Marcar bandeira'],['unflag','Limpar pista'],['upright','Voltar à pista']];}
@@ -162,7 +162,7 @@ function act(name){const v=V[cur];
  if(name==='blade'){blade=!blade;buildButtons();}
  if(name==='drop'){const x=v.x+Math.sin(v.a)*3,z=v.z+Math.cos(v.a)*3;if(!dump(x,z,2.2,v.load,99))say('A lâmina está vazia.');}
  if(name==='bucket'){const [x,z]=bucketPos(v);const truck=V[2];
-  if(v.rock){v.rock=null;money+=25;stats.rocks++;const rr={x,z,s:.6};rocks.push(rr);if(Math.hypot(x-DEPOT.x,z-DEPOT.z)<DEPOT.r){rocks.pop();money+=25;say('Pedra entregue no depósito! +$50');}}
+  if(v.rock){if(Math.hypot(v.x-CRUSHER.x,v.z-CRUSHER.z)<CRUSHER.r+3){const type=v.rock.oreType||1,qty=Math.min(Math.max(0,v.cap-total(v.load)),Math.max(.5,v.rock.s*1.8));if(qty<.1){say('Caçamba cheia. Descarregue o minério primeiro.');return;}v.load.o+=qty;v.load.oreKinds??=[0,0,0];v.load.oreKinds[type-1]+=qty;v.rock=null;stats.rocks++;sfx('coin');say(`Britagem concluída: ${['ferro','cobre','ouro'][type-1]} +${qty.toFixed(1)} m³. Leve ao ponto de venda.`);}else{v.rock=null;money+=25;stats.rocks++;const rr={x,z,s:.6,oreType:1};rocks.push(rr);if(Math.hypot(x-DEPOT.x,z-DEPOT.z)<DEPOT.r){rocks.pop();money+=25;say('Pedra entregue no depósito! +$50');}}}
   else if(total(v.load)>.1){
    if(Math.hypot(x-truck.x+Math.sin(truck.a)*.9,z-truck.z+Math.cos(truck.a)*.9)<3){const room=truck.cap-total(truck.load),t=total(v.load),m=Math.min(room,t);
     for(const k of['d','g','o','c','s']){const q=(v.load[k]||0)*m/t;truck.load[k]=(truck.load[k]||0)+q;v.load[k]=(v.load[k]||0)-q;}truck.load.oreKinds??=[0,0,0];v.load.oreKinds??=[0,0,0];for(let k=0;k<3;k++){const q=(v.load.oreKinds[k]||0)*m/t;truck.load.oreKinds[k]+=q;v.load.oreKinds[k]-=q;}
@@ -1116,7 +1116,7 @@ for(let i=0;i<6;i++)PROPS.push(['fence',52+i*2.5,106,0,1,.9]);
 for(let i=0;i<4;i++)PROPS.push(['fence',14,92+i*2.5,1.5708,1,.9]);
 let DECOR=null;
 function decor(){DECOR=[];for(let i=0;i<900;i++){const h=q=>{const v=Math.sin(i*q)*43758.5;return v-Math.floor(v);},x=3+h(12.9)*(N-6),z=3+h(78.2)*(N-6);
-  if([DEPOT,QUARRY,{x:64,z:92,r:11}].some(p=>Math.hypot(x-p.x,z-p.z)<p.r+1))continue;DECOR.push([i%3===0?'bush':'flowers',x,z,h(3.3)*6.28,.6+h(7.7)*.7]);}}
+  if([DEPOT,QUARRY,CRUSHER,{x:64,z:92,r:11}].some(p=>Math.hypot(x-p.x,z-p.z)<p.r+1))continue;DECOR.push([i%3===0?'bush':'flowers',x,z,h(3.3)*6.28,.6+h(7.7)*.7]);}}
 function extras(cx,cz){
  if(!DECOR)decor();
  for(const [name,x,z,a,k] of DECOR){if(Math.hypot(x-cx,z-cz)>48)continue;const i=I(Math.round(x),Math.round(z));if(Math.abs(BASE[i]-H[i])>.1||G[i]>.1)continue;
@@ -1155,7 +1155,7 @@ function scenery(cx,cz){
  rocks.forEach(r=>{if(Math.hypot(r.x-cx,r.z-cz)>75)return;const k=Math.floor(r.s*1000);put('rock'+(k%3),chain(T(r.x,height(r.x,r.z)-r.s*.15,r.z),RY(k%6),S(r.s,r.s,r.s)));});
  flags.forEach((f,i)=>{const y=height(f.x,f.z),col=i===0?[1,1,1]:(lap&&lap.n===i)?[.2,.9,.3]:[.9,.15,.1];
   put('pole',T(f.x,y,f.z));put('flag',T(f.x+.44,y+2.45,f.z),col);});
- put('depot',chain(T(DEPOT.x-4,height(DEPOT.x-4,DEPOT.z+3),DEPOT.z+3),RY(.6)));
+ put('depot',chain(T(DEPOT.x-4,height(DEPOT.x-4,DEPOT.z+3),DEPOT.z+3),RY(.6)));\n  put('shed',chain(T(CRUSHER.x-1.7,height(CRUSHER.x-1.7,CRUSHER.z),CRUSHER.z),RY(0),S(1.15,1.15,1.15)));\n  put('conveyor',chain(T(CRUSHER.x+2.4,height(CRUSHER.x+2.4,CRUSHER.z)+.05,CRUSHER.z),RY(Math.PI/2),S(1.15,1.15,1.15)));\n  put('pile',chain(T(CRUSHER.x+4.2,height(CRUSHER.x+4.2,CRUSHER.z),CRUSHER.z+2),S(.55,.45,.55)));
  if(cur===1){const [x,z]=bucketPos(V[1]);for(let i=0;i<14;i++){const a=i/14*6.283,px=x+Math.cos(a)*2,pz=z+Math.sin(a)*2;put('ring',T(px,height(px,pz),pz));}}
 }
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
