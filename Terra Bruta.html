@@ -1155,7 +1155,10 @@ function scenery(cx,cz){
  rocks.forEach(r=>{if(Math.hypot(r.x-cx,r.z-cz)>75)return;const k=Math.floor(r.s*1000);put('rock'+(k%3),chain(T(r.x,height(r.x,r.z)-r.s*.15,r.z),RY(k%6),S(r.s,r.s,r.s)));});
  flags.forEach((f,i)=>{const y=height(f.x,f.z),col=i===0?[1,1,1]:(lap&&lap.n===i)?[.2,.9,.3]:[.9,.15,.1];
   put('pole',T(f.x,y,f.z));put('flag',T(f.x+.44,y+2.45,f.z),col);});
- put('depot',chain(T(DEPOT.x-4,height(DEPOT.x-4,DEPOT.z+3),DEPOT.z+3),RY(.6)));\n  put('shed',chain(T(CRUSHER.x-1.7,height(CRUSHER.x-1.7,CRUSHER.z),CRUSHER.z),RY(0),S(1.15,1.15,1.15)));\n  put('conveyor',chain(T(CRUSHER.x+2.4,height(CRUSHER.x+2.4,CRUSHER.z)+.05,CRUSHER.z),RY(Math.PI/2),S(1.15,1.15,1.15)));\n  put('pile',chain(T(CRUSHER.x+4.2,height(CRUSHER.x+4.2,CRUSHER.z),CRUSHER.z+2),S(.55,.45,.55)));
+ put('depot',chain(T(DEPOT.x-4,height(DEPOT.x-4,DEPOT.z+3),DEPOT.z+3),RY(.6)));
+  put('shed',chain(T(CRUSHER.x-1.7,height(CRUSHER.x-1.7,CRUSHER.z),CRUSHER.z),RY(0),S(1.15,1.15,1.15)));
+  put('conveyor',chain(T(CRUSHER.x+2.4,height(CRUSHER.x+2.4,CRUSHER.z)+.05,CRUSHER.z),RY(Math.PI/2),S(1.15,1.15,1.15)));
+  put('pile',chain(T(CRUSHER.x+4.2,height(CRUSHER.x+4.2,CRUSHER.z),CRUSHER.z+2),S(.55,.45,.55)));
  if(cur===1){const [x,z]=bucketPos(V[1]);for(let i=0;i<14;i++){const a=i/14*6.283,px=x+Math.cos(a)*2,pz=z+Math.sin(a)*2;put('ring',T(px,height(px,pz),pz));}}
 }
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
