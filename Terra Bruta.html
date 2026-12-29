@@ -418,8 +418,8 @@ function update(dt){
   /* rodas e esteiras revolvem o solo mesmo quando patinam quase sem avançar */
   const rutMotion=moved+(m.slip||0)*dt*(n===0||n===1?.8:n===2?.55:.35);
   if(rutMotion>.001&&!air&&n!==4&&!(n===0&&blade)){const px=Math.cos(m.a),pz=-Math.sin(m.a),axles=n===0||n===1?[-1.15,-.4,.4,1.15]:n===2?[-1.05,1.05]:n===3?[-.55,.55]:[0],sides=n===3?[0]:n===0||n===1?[-.98,.98]:[-.9,.9];
-   for(const axle of axles)for(const side of sides){const x=Math.round(m.x+Math.sin(m.a)*axle+px*side),z=Math.round(m.z+Math.cos(m.a)*axle+pz*side);if(x<1||z<1||x>N-2)continue;const i=I(x,z),soft=clamp(.12+wet*.88+LOOSE[i]*.35,0,1),pressure=.8+load*.45;
-    const a=Math.min(rutMotion*.018*soft*pressure*(1-G[i])*(1-COMP[i])*(n===3?.4:1),.45-R[i]);if(a>0){H[i]-=a;R[i]+=a;COMP[i]=Math.min(1,COMP[i]+a*.2);dirtyT=true;}}}
+   for(const axle of axles)for(const side of sides){const x=Math.round(m.x+Math.sin(m.a)*axle+px*side),z=Math.round(m.z+Math.cos(m.a)*axle+pz*side);if(x<1||z<1||x>N-2)continue;const i=I(x,z),soft=clamp(.12+wet*.88+LOOSE[i]*.35,0,1),pressure=1+load*.65;
+    const a=Math.min(rutMotion*.035*soft*pressure*(1-G[i])*(1-COMP[i])*(n===3?.4:1),.45-R[i]);if(a>0){H[i]-=a;R[i]+=a;COMP[i]=Math.min(1,COMP[i]+a*.2);dirtyT=true;}}}
   if(n===4&&moved>.001)for(const end of[-1.34,1.34]){ /* cada tambor alisa uma faixa */
    const cx=m.x+Math.sin(m.a)*end,cz=m.z+Math.cos(m.a)*end,px=Math.cos(m.a),pz=-Math.sin(m.a),ids=[];
    for(let q=-1;q<=1;q+=.5){const x=Math.round(cx+px*q),z=Math.round(cz+pz*q);if(x>0&&z>0&&x<N-1&&z<N-1)ids.push(I(x,z));}
