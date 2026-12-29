@@ -331,7 +331,10 @@ function suspend(m,n,dt,acc,yaw){const P=DYN[n],g=ground(m,P.len,P.width||1);
    q.v[i]+=((t[i]-q.p[i])*P.k-q.v[i]*P.c)*h;
    q.p[i]+=q.v[i]*h;
   }
+  /* curso vertical limitado: evita que a carroceria atravesse o solo ou
+     fique suspensa no ar quando um canto encontra uma queda brusca. */
   if(q.p[0]<g[0]-.18){q.p[0]=g[0]-.18;q.v[0]=Math.max(0,q.v[0]);}
+  else if(q.p[0]>g[0]+.32){q.p[0]=g[0]+.32;q.v[0]=Math.min(0,q.v[0]);}
  }
 }
 function update(dt){
