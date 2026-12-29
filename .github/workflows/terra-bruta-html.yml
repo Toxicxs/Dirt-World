@@ -1,0 +1,70 @@
+name: Build Terra Bruta HTML
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - "Terra Bruta.html"
+      - ".github/workflows/terra-bruta-html.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-html:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate HTML and JavaScript
+        run: |
+          python - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          import re
+
+          source = Path("Terra Bruta.html").read_text(encoding="utf-8")
+          required = [
+              '<!DOCTYPE html>', '<canvas id="c"></canvas>',
+              'function generate()', 'function update(dt)',
+              'function render()', 'requestAnimationFrame(frame)'
+          ]
+          missing = [item for item in required if item not in source]
+          if missing:
+              raise SystemExit("Missing required prototype elements: " + ", ".join(missing))
+
+          scripts = re.findall(r'<script[^>]*>(.*?)</script>', source, re.S | re.I)
+          if not scripts:
+              raise SystemExit("No inline JavaScript found")
+          Path("/tmp/terra-bruta.js").write_text("\\n".join(scripts), encoding="utf-8")
+
+          class CheckHTML(HTMLParser):
+              pass
+          CheckHTML().feed(source)
+          print(f"HTML parsed; {len(source)} characters; {len(scripts)} script block(s).")
+          PY
+          node --check /tmp/terra-bruta.js
+
+      - name: Prepare HTML release artifact
+        run: |
+          mkdir -p dist
+          cp "Terra Bruta.html" dist/index.html
+          cp "Terra Bruta.html" dist/Terra-Bruta.html
+          cat > dist/BUILD-INFO.txt <<EOF
+          Project: Terra Bruta
+          Source: Terra Bruta.html
+          Commit: ${GITHUB_SHA}
+          Built by: GitHub Actions
+          EOF
+          test -s dist/index.html
+          ls -lh dist/
+
+      - name: Upload playable HTML
+        uses: actions/upload-artifact@v4
+        with:
+          name: Terra-Bruta-HTML
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
