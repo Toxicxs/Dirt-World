@@ -83,7 +83,7 @@ function vnoise(x,z){const h=(a,b)=>{const s=Math.sin(a*127.1+b*311.7)*43758.545
  const xi=Math.floor(x),zi=Math.floor(z),u=x-xi,v=z-zi,f=t=>t*t*(3-2*t);
  return (h(xi,zi)*(1-f(u))+h(xi+1,zi)*f(u))*(1-f(v))+(h(xi,zi+1)*(1-f(u))+h(xi+1,zi+1)*f(u))*f(v);}
 const DEPOT={x:28,z:100,r:8}, QUARRY={x:100,z:100,r:9}, CRUSHER={x:86,z:88,r:6.5};
-const DEPOSITS=[{x:34,z:30,r:8},{x:92,z:26,r:9},{x:106,z:62,r:6}];
+const DEPOSITS=[{x:34,z:30,r:8,type:1},{x:92,z:26,r:9,type:2},{x:106,z:62,r:6,type:3},{x:142,z:34,r:10,type:1},{x:142,z:108,r:9,type:2},{x:48,z:142,r:11,type:3},{x:108,z:145,r:9,type:1}];
 let stumps=[],trees=[],rocks=[],flags=[],charges=[],money=0,stats={trees:0,rocks:0,ore:0,road:0,lap:0},done=[];
 function generate(){
  seed=7;stumps=[];trees=[];rocks=[];flags=[];charges=[];money=0;done=[];stats={trees:0,rocks:0,ore:0,road:0,lap:0};
@@ -91,14 +91,14 @@ function generate(){
   let h=4+vnoise(x/22,z/22)*4+vnoise(x/8,z/8)*1.1;
   for(const [p,base] of [[DEPOT,5.5],[QUARRY,5.5],[CRUSHER,5.5],[{x:64,z:92,r:10},5.6]]){
    const d=Math.hypot(x-p.x,z-p.z),t=clamp((d-p.r)/9,0,1);h=h*t+base*(1-t);}
-  const i=I(x,z);{const d=Math.hypot(x-POND.x,z-POND.z);if(d<POND.r+4){const t=clamp((POND.r+4-d)/5,0,1);h=h*(1-t)+(5.6-clamp((POND.r-d)/4,0,1)*1.1)*t;}}H[i]=BASE[i]=h;MT[i]=0;W[i]=0;G[i]=0;R[i]=0;COMP[i]=0;const dep=DEPOSITS.findIndex(p=>Math.hypot(x-p.x,z-p.z)<p.r);ORE[i]=dep>=0?1:0;ORETYPE[i]=dep>=0?dep+1:0;
+  const i=I(x,z);{const d=Math.hypot(x-POND.x,z-POND.z);if(d<POND.r+4){const t=clamp((POND.r+4-d)/5,0,1);h=h*(1-t)+(5.6-clamp((POND.r-d)/4,0,1)*1.1)*t;}}H[i]=BASE[i]=h;MT[i]=0;W[i]=0;G[i]=0;R[i]=0;COMP[i]=0;const dep=DEPOSITS.findIndex(p=>Math.hypot(x-p.x,z-p.z)<p.r);ORE[i]=dep>=0?1:0;ORETYPE[i]=dep>=0?DEPOSITS[dep].type:0;
   if(Math.hypot(x-QUARRY.x,z-QUARRY.z)<QUARRY.r)G[i]=1;
  }
  const free=(x,z,m)=>[DEPOT,QUARRY,CRUSHER,POND,{x:64,z:92,r:12}].every(p=>Math.hypot(x-p.x,z-p.z)>p.r+m);
- while(trees.length<650){const x=3+rnd()*(N-6),z=3+rnd()*(N-6);
+ while(trees.length<950){const x=3+rnd()*(N-6),z=3+rnd()*(N-6);
   if(free(x,z,3)&&vnoise(x/17+9,z/17)>.42)trees.push({x,z,s:.8+rnd()*.7,fall:0,dir:0});}
  for(let k=0;k<260;k++)water();
- while(rocks.length<150){const x=3+rnd()*(N-6),z=3+rnd()*(N-6);if(free(x,z,2)){const near=DEPOSITS.map((p,i)=>[Math.hypot(x-p.x,z-p.z),i]).sort((a,b)=>a[0]-b[0])[0],oreType=near[0]<18?near[1]+1:1+Math.floor(rnd()*3);rocks.push({x,z,s:.45+rnd()*.6,oreType});}}
+ while(rocks.length<150){const x=3+rnd()*(N-6),z=3+rnd()*(N-6);if(free(x,z,2)){const near=DEPOSITS.map(p=>[Math.hypot(x-p.x,z-p.z),p.type]).sort((a,b)=>a[0]-b[0])[0],oreType=near[0]<22?near[1]:1+Math.floor(rnd()*3);rocks.push({x,z,s:.45+rnd()*.6,oreType});}}
 }
 function sample(A,x,z){x=clamp(x,0,N-1.001);z=clamp(z,0,N-1.001);const xi=x|0,zi=z|0,u=x-xi,v=z-zi,i=I(xi,zi);
  return (A[i]*(1-u)+A[i+1]*u)*(1-v)+(A[i+N]*(1-u)+A[i+N+1]*u)*v;}
@@ -1116,7 +1116,7 @@ const PROPS=[['shed',17,108,2.4,1,2],['log',40,106,.7,1,1.2],['barrel',21,96,0,1
 for(let i=0;i<6;i++)PROPS.push(['fence',52+i*2.5,106,0,1,.9]);
 for(let i=0;i<4;i++)PROPS.push(['fence',14,92+i*2.5,1.5708,1,.9]);
 let DECOR=null;
-function decor(){DECOR=[];for(let i=0;i<900;i++){const h=q=>{const v=Math.sin(i*q)*43758.5;return v-Math.floor(v);},x=3+h(12.9)*(N-6),z=3+h(78.2)*(N-6);
+function decor(){DECOR=[];for(let i=0;i<1450;i++){const h=q=>{const v=Math.sin(i*q)*43758.5;return v-Math.floor(v);},x=3+h(12.9)*(N-6),z=3+h(78.2)*(N-6);
   if([DEPOT,QUARRY,CRUSHER,{x:64,z:92,r:11}].some(p=>Math.hypot(x-p.x,z-p.z)<p.r+1))continue;DECOR.push([i%3===0?'bush':'flowers',x,z,h(3.3)*6.28,.6+h(7.7)*.7]);}}
 function extras(cx,cz){
  if(!DECOR)decor();
@@ -1124,8 +1124,8 @@ function extras(cx,cz){
   put(name,chain(T(x,height(x,z)-.03,z),RY(a),S(k,k,k)),null,name==='bush'?1:0);}
  for(const [name,x,z,a,k] of PROPS)if(Math.hypot(x-cx,z-cz)<80)put(name,chain(T(x,height(x,z),z),RY(a),S(k,k,k)));
  for(const t of stumps)if(Math.hypot(t.x-cx,t.z-cz)<60)put('stump',chain(T(t.x,height(t.x,t.z)-.05,t.z),S(t.s,t.s,t.s)));
- for(let i=0;i<26;i++){const a=i/26*6.2832,d=128+((i*53)%40),w=22+((i*31)%18),hh=14+((i*17)%19);
-  put('mountain',chain(T(64+Math.cos(a)*d,2,64+Math.sin(a)*d),RY(i),S(w,hh,w)),null,-1);}
+ for(let i=0;i<26;i++){const a=i/26*6.2832,d=145+((i*53)%34),w=22+((i*31)%18),hh=14+((i*17)%19);
+  put('mountain',chain(T(N/2+Math.cos(a)*d,2,N/2+Math.sin(a)*d),RY(i),S(w,hh,w)),null,-1);}
 }
 let parts=[],partT=0;
 function puff(x,y,z,vy,size,life,col){if(parts.length<160)parts.push({x,y,z,vx:(Math.random()-.5)*.6,vy,vz:(Math.random()-.5)*.6,s:size,t:life,max:life,col});}
