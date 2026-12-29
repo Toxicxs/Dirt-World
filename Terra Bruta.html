@@ -796,6 +796,50 @@ function buildModels(){
  M_.mountain=make(o=>{const n=9;for(let k=0;k<n;k++){const a=k/n*6.2832,b=(k+1)/n*6.2832,p=(q,rr,y)=>[Math.cos(q)*rr,y,Math.sin(q)*rr],top=[0,1,0];
    const ra=1+((k*37)%5)*.08,rb=1+(((k+1)%n*37)%5)*.08;tri(o,p(a,ra,0),top,p(b,rb,0),[.36,.58,.5],PAINT,[0,.2,0]);
    tri(o,p(a,ra*.3,.71),[0,1.012,0],p(b,rb*.3,.71),[.96,.98,1],PAINT,[0,.2,0]);}});
+ /* REDESIGN CARTUNESCO: substitui os volumes antigos mantendo pivôs e animações */
+ M_.exTop=make(o=>{
+  rbox(o,0,1.32,-1.05,1.95,.78,1.15,YEL2,PAINT,.22);rbox(o,0,1.65,-1.15,1.72,.42,.92,YEL,PAINT,.18);
+  rbox(o,0,1.55,.12,2.05,.24,1.95,DARK,METALM,.12);cab(o,-.62,1.48,.32,.94,1.62,1.34);
+  rbox(o,-.62,3.12,.32,1.12,.16,1.5,YEL2,PAINT,.1);
+  rbox(o,.72,1.85,.65,.68,.48,.68,YEL,PAINT,.12);grille(o,.72,1.82,1,.48,.28);exhaust(o,.9,2.22,-.85);
+  for(const s of[-1,1]){rbox(o,s*.98,1.48,.35,.12,.12,1.4,CHROME,METALM,.03);rbox(o,s*.78,1.08,.5,.32,.12,.42,DARK,METALM,.03);cyl(o,s*.82,1.9,.94,.075,.04,1,LAMP,GLOW,12);}
+ });
+ M_.dozer=make(o=>{
+  rbox(o,0,.98,0,1.72,.72,2.9,DARK,METALM,.16);rbox(o,0,1.48,.82,1.52,.78,1.12,YEL,PAINT,.2);
+  rbox(o,0,1.79,1.16,1.34,.18,.58,YEL2,PAINT,.1);grille(o,0,1.48,1.405,1.05,.48);
+  rbox(o,0,1.35,-1.05,1.55,.5,.9,YEL2,PAINT,.14);cab(o,0,1.35,-.38,1.34,1.5,1.22);
+  rbox(o,0,2.92,-.38,1.48,.16,1.34,YEL2,PAINT,.1);
+  for(const s of[-1,1]){rbox(o,s*.94,.72,-.05,.14,.16,2.25,DARK,METALM,.03);for(let i=0;i<6;i++)cyl(o,s*1.04,.48,-1.02+i*.4,.12,.12,0,CHROME,METALM,10);cyl(o,s*.72,2.06,.98,.075,.04,1,LAMP,GLOW,10);}
+  exhaust(o,.48,2.1,.42);
+ });
+ M_.truck=make(o=>{
+  rbox(o,0,.78,-.12,2.05,.24,4.55,DARK,METALM,.1);rbox(o,0,1.42,2.02,2.05,.88,1.1,RED,PAINT,.16);
+  prism(o,[[1.85,1.82],[2.58,1.82],[2.48,2.65],[2.2,2.83],[1.85,2.7]],0,2.02,GLASS,GLASSM);
+  rbox(o,0,2.78,2.12,2.1,.18,1.28,RED,PAINT,.12);rbox(o,0,1.05,2.78,2.38,.38,.28,DARK,METALM,.08);
+  grille(o,0,1.52,2.59,1.35,.55);rbox(o,0,1.15,2.78,1.9,.14,.1,CHROME,METALM,.04);
+  for(const s of[-1,1]){rbox(o,s*1.28,2.2,1.94,.34,.27,.12,DARK,PAINT,.06);rbox(o,s*1.29,2.21,1.87,.25,.18,.04,GLASS,GLASSM,.02);rbox(o,s*1.12,.92,.72,.42,.45,.86,STEEL,METALM,.08);rbox(o,s*.82,1.24,2.7,.32,.18,.08,LAMP,GLOW,.04);rbox(o,s*.9,.85,-.55,.36,.48,.82,CHROME,METALM,.08);}
+  exhaust(o,.86,2.22,1.35);
+ });
+ M_.bed=make(o=>{
+  rbox(o,0,.18,1.62,2.28,.22,3.38,YEL2,PAINT,.06);rbox(o,0,.31,1.62,1.98,.08,3.08,YEL,PAINT,.025);
+  for(const s of[-1,1]){rbox(o,s*1.13,.72,1.62,.18,1.08,3.35,YEL,PAINT,.06);rbox(o,s*1.17,1.28,1.62,.2,.12,3.48,YEL2,PAINT,.04);for(let i=0;i<6;i++)rbox(o,s*1.23,.73,.25+i*.55,.08,.84,.12,YEL2,PAINT,.025);}
+  rbox(o,0,.72,3.29,2.28,1.18,.18,YEL,PAINT,.05);rbox(o,0,.72,-.05,2.28,1.18,.18,YEL2,PAINT,.05);
+ });
+ M_.rollerBody=make(o=>{
+  rbox(o,0,1.34,.2,1.78,.64,2.15,YEL,PAINT,.18);rbox(o,0,1.65,.78,1.62,.42,.95,YEL2,PAINT,.15);rbox(o,0,1.35,-.82,1.55,.44,.92,DARK,METALM,.14);
+  cab(o,0,1.66,-.12,1.34,1.48,1.16);rbox(o,0,3.17,-.12,1.55,.16,1.38,YEL2,PAINT,.1);
+  for(const s of[-1,1]){rbox(o,s*.78,1.22,.35,.16,.3,.7,YEL2,PAINT,.05);cyl(o,s*.78,2.06,.78,.075,.04,1,LAMP,GLOW,10);}
+  grille(o,0,1.43,1.23,.78,.32);exhaust(o,.58,2.3,.75);
+ });
+ M_.bike=make(o=>{
+  prism(o,[[-.58,.55],[-.25,.72],[.38,1.0],[.72,.78],[.48,.58],[-.2,.48]],0,.22,STEEL,METALM);
+  for(const s of[-1,1]){cyl(o,s*.16,.82,-.1,.22,.18,0,CHROME,METALM,14);rbox(o,s*.18,.82,-.12,.12,.42,.48,DARK,METALM,.06);cyl(o,s*.18,.78,.9,.045,.95,1,CHROME,METALM,10);cyl(o,s*.28,1.48,.94,.045,.48,0,CHROME,METALM,8);}
+  blob(o,0,1.12,.48,.34,.25,.48,YEL,PAINT,.08,31,true);
+  prism(o,[[-.9,1.0],[-.28,.98],[-.12,1.12],[-.68,1.22],[-1.02,1.16]],0,.25,YEL2,PAINT);
+  prism(o,[[.45,.96],[1.08,.88],[1.15,1.02],[.58,1.17]],0,.26,YEL2,PAINT);
+  rbox(o,0,1.42,.1,.46,.1,.76,DARK,RUBBER,.08);blob(o,0,1.43,1.02,.17,.15,.12,LAMP,GLOW,0,32,true);
+  cyl(o,.27,.83,-.62,.085,.72,2,CHROME,METALM,12);rbox(o,0,1.62,-.48,.42,.12,.7,DARK,RUBBER,.06);
+ });
  MS={};for(const k in M_)MS[k]=mesh(M_[k]);
  
 }
