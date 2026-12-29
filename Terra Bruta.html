@@ -305,17 +305,22 @@ function gap(i,x,z,a,j){const o=V[j];let best=1e9;
  return best-BODY[i][1]-BODY[j][1];}
 /* comportamento de cada máquina: aceleração, freio, atrito de rolagem, peso, rampa e suspensão */
 const DYN=[
- {tracked:1,turn:1.15,turnAcc:3,acc:2.6,brake:7,roll:5.5,mass:.5,climb:.7,grav:.25,hold:.9,lat:12,len:1.8,k:80,c:13},
- {tracked:1,turn:.95,turnAcc:2.4,acc:1.8,brake:6,roll:4.5,mass:.3,climb:.9,grav:.25,hold:.9,lat:12,len:1.6,k:70,c:12},
- {base:3.6,lock:.6,fade:.03,latMax:11,acc:2.6,brake:10,roll:3.2,mass:.8,climb:.8,grav:.35,hold:.2,lat:6,len:2.4,k:55,c:9},
- {base:1.45,lock:.6,fade:.12,latMax:22,acc:8,brake:15,roll:7,mass:0,climb:.6,grav:.6,hold:.18,lat:11,len:.7},
- {base:2.7,lock:.5,fade:.02,latMax:8,acc:1.5,brake:4.5,roll:3,mass:0,climb:1.0,grav:.22,hold:.3,lat:9,len:1.4,k:110,c:18}];
+ {tracked:1,turn:1.15,turnAcc:3,acc:2.6,brake:7,roll:5.5,mass:.5,climb:.7,grav:.25,hold:.9,lat:12,len:1.8,width:1.05,k:80,c:13},
+ {tracked:1,turn:.95,turnAcc:2.4,acc:1.8,brake:6,roll:4.5,mass:.3,climb:.9,grav:.25,hold:.9,lat:12,len:1.6,width:1.05,k:70,c:12},
+ {base:3.6,lock:.6,fade:.03,latMax:11,acc:2.6,brake:10,roll:3.2,mass:.8,climb:.8,grav:.35,hold:.2,lat:6,len:2.4,width:1.1,k:55,c:9},
+ {base:1.45,lock:.6,fade:.12,latMax:22,acc:8,brake:15,roll:7,mass:0,climb:.6,grav:.6,hold:.18,lat:11,len:.7,width:.42},
+ {base:2.7,lock:.5,fade:.02,latMax:8,acc:1.5,brake:4.5,roll:3,mass:0,climb:1.0,grav:.22,hold:.3,lat:9,len:1.4,width:1.15,k:110,c:18}];
 const approach=(v,t,step)=>v<t?Math.min(t,v+step):Math.max(t,v-step);
-function ground(v,len){const s=Math.sin(v.a),c=Math.cos(v.a);
- const f=height(v.x+s*len,v.z+c*len),b=height(v.x-s*len,v.z-c*len),r=height(v.x+c,v.z-s),l=height(v.x-c,v.z+s);
- return[(f+b+2*height(v.x,v.z))/4,Math.atan(clamp((f-b)/(2*len),-.7,.7)),Math.atan(clamp((r-l)/2,-.5,.5))];}
+/* mede os quatro cantos da área de apoio: a carroceria acompanha tanto a
+   inclinação longitudinal quanto a transversal, em vez de depender de um
+   único ponto em cada lado. */
+function ground(v,len,width=1){const s=Math.sin(v.a),c=Math.cos(v.a),cx=Math.cos(v.a),cz=-Math.sin(v.a);
+ const h=(f,l)=>height(v.x+s*f+cx*l,v.z+c*f+cz*l);
+ const fl=h(len,width),fr=h(len,-width),bl=h(-len,width),br=h(-len,-width);
+ const front=(fl+fr)*.5,back=(bl+br)*.5,left=(fl+bl)*.5,right=(fr+br)*.5;
+ return[(fl+fr+bl+br)*.25,Math.atan(clamp((front-back)/(2*len),-.7,.7)),Math.atan(clamp((right-left)/(2*width),-.5,.5))];}
 /* molas: o corpo balança, empina ao arrancar, mergulha ao frear e inclina na curva */
-function suspend(m,n,dt,acc,yaw){const P=DYN[n],g=ground(m,P.len);
+function suspend(m,n,dt,acc,yaw){const P=DYN[n],g=ground(m,P.len,P.width||1);
  const t=[g[0],g[1]+clamp(acc*.012,-.09,.09),g[2]+clamp(yaw*m.v*.009,-.1,.1)];
  if(!m.sus)m.sus={p:g.slice(),v:[0,0,0]};const q=m.sus;
  /* subpassos evitam que quedas bruscas de FPS no celular façam a suspensão
