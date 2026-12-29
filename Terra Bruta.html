@@ -322,18 +322,22 @@ function ground(v,len,width=1){const s=Math.sin(v.a),c=Math.cos(v.a),cx=Math.cos
 /* aderência média nos pontos reais de apoio: uma roda na lama não deve
    receber a mesma tração que outra apoiada em solo firme. */
 function contactGrip(m,n){const P=DYN[n],sn=Math.sin(m.a),cs=Math.cos(m.a),px=Math.cos(m.a),pz=-Math.sin(m.a);
- const pts=[[0,0],[P.len*.72,0],[-P.len*.72,0],[0,(P.width||1)*.78],[0,-(P.width||1)*.78]];
- const load=m.cap?clamp(total(m.load)/m.cap,0,1):0;let totalGrip=0,minGrip=1;
- for(const [f,l] of pts){const x=m.x+sn*f+px*l,z=m.z+cs*f+pz*l,ix=I(Math.round(x),Math.round(z));
+ /* cinco apoios principais e quatro cantos: a tração considera a área
+    inteira das esteiras/rodas, inclusive quando só uma extremidade está atolada. */
+ const w=P.width||1,L=P.len;
+ const pts=[[0,0,1],[L*.72,0,1],[-L*.72,0,1],[0,w*.78,1],[0,-w*.78,1],
+  [L*.62,w*.62,.65],[L*.62,-w*.62,.65],[-L*.62,w*.62,.65],[-L*.62,-w*.62,.65]];
+ const load=m.cap?clamp(total(m.load)/m.cap,0,1):0;let totalGrip=0,totalWeight=0,minGrip=1;
+ for(const [f,l,weight] of pts){const x=m.x+sn*f+px*l,z=m.z+cs*f+pz*l,ix=I(Math.round(x),Math.round(z));
   const waterDepth=sample(W,x,z),mud=clamp(waterDepth*2.5+(wet-.1)*.55,0,1),mat=matAt(ix);
   const soft=1-sample(COMP,x,z)*.5,loadFactor=1+load*.3;
   const loss=((mat===SAND?.14:mat===CLAY?wet*.3:0)*(n===0?.4:1)
    +sample(PUD,x,z)*(n===0?.15:.4)+sample(LOOSE,x,z)*(n===0?.05:.15)
    +mud*soft*(n===0?.2:n===3?.65:n===4?.35:.5))*loadFactor;
-  const pointGrip=clamp(1-loss,.12,1);totalGrip+=pointGrip;minGrip=Math.min(minGrip,pointGrip);
+  const pointGrip=clamp(1-loss,.12,1);totalGrip+=pointGrip*weight;totalWeight+=weight;minGrip=Math.min(minGrip,pointGrip);
  }
- /* o ponto mais atolado limita o conjunto, sem anular a tração dos demais apoios */
- const average=totalGrip/pts.length;
+ /* o pior apoio limita o conjunto, sem deixar que um único canto anule os demais */
+ const average=totalGrip/totalWeight;
  return clamp(average*.72+minGrip*.28,.18,1);
 }
 /* molas: o corpo balança, empina ao arrancar, mergulha ao frear e inclina na curva */
