@@ -72,7 +72,7 @@ button.on{background:#d98a12;border-color:#ffd27a}
 const $=id=>document.getElementById(id), cv=$('c');
 const gl=cv.getContext('webgl',{antialias:true});
 if(!gl){$('err').style.display='block';$('help').style.display='none';}
-const N=128, CELL=1, SIZE=N*CELL, KEY='terrabruta-v2';
+const N=160, CELL=1, SIZE=N*CELL, KEY='terrabruta-v2';
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
 
@@ -95,10 +95,10 @@ function generate(){
   if(Math.hypot(x-QUARRY.x,z-QUARRY.z)<QUARRY.r)G[i]=1;
  }
  const free=(x,z,m)=>[DEPOT,QUARRY,CRUSHER,POND,{x:64,z:92,r:12}].every(p=>Math.hypot(x-p.x,z-p.z)>p.r+m);
- while(trees.length<420){const x=3+rnd()*(N-6),z=3+rnd()*(N-6);
+ while(trees.length<650){const x=3+rnd()*(N-6),z=3+rnd()*(N-6);
   if(free(x,z,3)&&vnoise(x/17+9,z/17)>.42)trees.push({x,z,s:.8+rnd()*.7,fall:0,dir:0});}
  for(let k=0;k<260;k++)water();
- while(rocks.length<110){const x=3+rnd()*(N-6),z=3+rnd()*(N-6);if(free(x,z,2)){const near=DEPOSITS.map((p,i)=>[Math.hypot(x-p.x,z-p.z),i]).sort((a,b)=>a[0]-b[0])[0],oreType=near[0]<18?near[1]+1:1+Math.floor(rnd()*3);rocks.push({x,z,s:.45+rnd()*.6,oreType});}}
+ while(rocks.length<150){const x=3+rnd()*(N-6),z=3+rnd()*(N-6);if(free(x,z,2)){const near=DEPOSITS.map((p,i)=>[Math.hypot(x-p.x,z-p.z),i]).sort((a,b)=>a[0]-b[0])[0],oreType=near[0]<18?near[1]+1:1+Math.floor(rnd()*3);rocks.push({x,z,s:.45+rnd()*.6,oreType});}}
 }
 function sample(A,x,z){x=clamp(x,0,N-1.001);z=clamp(z,0,N-1.001);const xi=x|0,zi=z|0,u=x-xi,v=z-zi,i=I(xi,zi);
  return (A[i]*(1-u)+A[i+1]*u)*(1-v)+(A[i+N]*(1-u)+A[i+N+1]*u)*v;}
