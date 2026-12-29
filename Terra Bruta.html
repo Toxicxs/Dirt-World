@@ -383,7 +383,7 @@ function update(dt){
    for(const side of[-1,1]){const x=Math.round(m.x+px*side),z=Math.round(m.z+pz*side),i=I(x,z);
     if(LOOSE[i]>0){const q=Math.min(LOOSE[i],Math.hypot(m.x-ox,m.z-oz)*.5);LOOSE[i]-=q;H[i]-=q*.08;COMP[i]=Math.min(1,COMP[i]+q*.5);dirtyT=true;}}}
   /* sulcos na lama */
-  const moved=Math.hypot(m.x-ox,m.z-oz);m.odo=(m.odo||0)+(moved*Math.sign(m.v)||0);
+  const moved=Math.hypot(m.x-ox,m.z-oz),slipTarget=f?clamp(Math.abs(f)*(.62-k)*2.6+(Math.abs(f)>.2&&Math.abs(m.v)<.7?.16:0),0,1):0;m.slip=approach(m.slip||0,slipTarget,dt*(slipTarget>(m.slip||0)?3.8:1.7));m.odo=(m.odo||0)+(moved*Math.sign(m.v)||0)+Math.sign(f)*m.slip*dt*(n===0||n===1?1.15:1.8);m.mudT=Math.max(0,(m.mudT||0)-dt);if(n===cur&&wet>.42&&m.slip>.22&&m.mudT<=0&&Math.abs(f)>.25){const side=Math.sin(m.a),front=Math.cos(m.a),rear=n===2?-.8:-.35;for(const sg of[-1,1])puff(m.x+side*rear+Math.cos(m.a)*sg*.75,height(m.x,m.z)+.22,m.z+front*rear-Math.sin(m.a)*sg*.75,.35+m.slip*.55,.16+m.slip*.18,.35,[.34,.22,.13]);m.mudT=.12;}
   if(moved>.001&&!air&&n!==4&&!(n===0&&blade)){const px=Math.cos(m.a),pz=-Math.sin(m.a),axles=n===2?[-1.05,1.05]:n===3?[-.55,.55]:[0],sides=n===3?[0]:[-.9,.9];
    for(const axle of axles)for(const side of sides){const x=Math.round(m.x+Math.sin(m.a)*axle+px*side),z=Math.round(m.z+Math.cos(m.a)*axle+pz*side);if(x<1||z<1||x>N-2||z>N-2)continue;const i=I(x,z),soft=clamp(.12+wet*.88+LOOSE[i]*.35,0,1);
     const a=Math.min(moved*.018*soft*(1-G[i])*(1-COMP[i])*(n===3?.4:1),.45-R[i]);if(a>0){H[i]-=a;R[i]+=a;COMP[i]=Math.min(1,COMP[i]+a*.2);dirtyT=true;}}}
