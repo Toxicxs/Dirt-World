@@ -12,6 +12,13 @@ func _run_physics_smoke_test() -> void:
 	var scene := packed.instantiate()
 	root.add_child(scene)
 	await process_frame
+	var mobile_layout: Dictionary = scene.call("_mobile_control_layout", Vector2(960.0, 432.0))
+	var mobile_rows := 7
+	var mobile_last_row_bottom := float(mobile_layout["start_y"]) + float(mobile_rows - 1) * float(mobile_layout["row_step"]) + float(mobile_layout["button_h"])
+	if mobile_last_row_bottom > 432.0 or float(mobile_layout["dpad_back"].y) + float(mobile_layout["dpad_size"].y) > 432.0:
+		push_error("SMOKE_TEST_FAIL: landscape mobile controls overflow a 960x432 viewport")
+		quit(1)
+		return
 	var menu_layer := scene.get("title_layer") as CanvasLayer
 	var menu_overlay := scene.get("title_overlay") as Control
 	if menu_layer == null or menu_overlay == null or not menu_layer.visible or not menu_overlay.visible:
