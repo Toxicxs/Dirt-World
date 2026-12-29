@@ -338,7 +338,11 @@ function contactGrip(m,n){const P=DYN[n],sn=Math.sin(m.a),cs=Math.cos(m.a),px=Ma
 }
 /* molas: o corpo balança, empina ao arrancar, mergulha ao frear e inclina na curva */
 function suspend(m,n,dt,acc,yaw){const P=DYN[n],g=ground(m,P.len,P.width||1);
- const t=[g[0],g[1]+clamp(acc*.012,-.09,.09),g[2]+clamp(yaw*m.v*.009,-.1,.1)];
+ const load=m.cap?clamp(total(m.load)/m.cap,0,1):0;
+ /* carga comprime a suspensão de forma progressiva; caminhão carregado
+    assenta mais que máquinas de esteira, sem alterar a altura do terreno. */
+ const sag=load*(n===2?.09:.055);
+ const t=[g[0]-sag,g[1]+clamp(acc*.012,-.09,.09),g[2]+clamp(yaw*m.v*.009,-.1,.1)];
  if(!m.sus)m.sus={p:g.slice(),v:[0,0,0]};const q=m.sus;
  /* subpassos evitam que quedas bruscas de FPS no celular façam a suspensão
     atravessar o terreno ou oscilar demais; a mola continua usando tempo real. */
