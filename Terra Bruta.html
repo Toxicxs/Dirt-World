@@ -809,99 +809,112 @@ function buildModels(){
  M_.mountain=make(o=>{const n=9;for(let k=0;k<n;k++){const a=k/n*6.2832,b=(k+1)/n*6.2832,p=(q,rr,y)=>[Math.cos(q)*rr,y,Math.sin(q)*rr],top=[0,1,0];
    const ra=1+((k*37)%5)*.08,rb=1+(((k+1)%n*37)%5)*.08;tri(o,p(a,ra,0),top,p(b,rb,0),[.36,.58,.5],PAINT,[0,.2,0]);
    tri(o,p(a,ra*.3,.71),[0,1.012,0],p(b,rb*.3,.71),[.96,.98,1],PAINT,[0,.2,0]);}});
- /* REDESIGN CARTUNESCO: substitui os volumes antigos mantendo pivôs e animações */
+ /* ESCAVADEIRA — reconstrução integral da carroceria e dos braços */
  M_.exTop=make(o=>{
-  /* PLATAFORMA E CONTRAPESO: perfil de escavadeira real, com traseira arredondada */
-  prism(o,[[-1.72,1.16],[-1.68,1.43],[-1.48,1.67],[-1.18,1.78],[-.78,1.79],[-.42,1.68],[-.12,1.52],[.35,1.43],[.82,1.34],[.96,1.18],[.78,1.04],[-1.42,1.04]],0,1.92,DARK,METALM);
-  prism(o,[[-1.73,1.32],[-1.64,1.55],[-1.43,1.72],[-1.13,1.81],[-.84,1.79],[-.57,1.68],[-.5,1.48],[-.85,1.34],[-1.42,1.25]],0,1.88,YEL2,PAINT);
-  /* capô do motor com frente inclinada e tampa superior abaulada por painéis */
-  prism(o,[[-1.58,1.57],[-1.43,1.78],[-1.18,1.91],[-.82,1.91],[-.53,1.79],[-.46,1.58],[-.72,1.48],[-1.38,1.48]],.43,1.0,YEL,PAINT);
-  prism(o,[[-1.43,1.78],[-1.18,1.91],[-.82,1.91],[-.53,1.79],[-.62,1.85],[-1.12,1.99]],.43,.78,YEL2,PAINT);
-  /* contrapeso traseiro: carenagem com ombros e painéis laterais */
-  prism(o,[[-1.76,1.2],[-1.7,1.48],[-1.53,1.68],[-1.31,1.76],[-1.1,1.7],[-1.04,1.48],[-1.25,1.3]],0,1.94,YEL,PAINT);
+  /* coroa de giro, chassi superior e plataformas de serviço */
+  cyl(o,0,1.13,-.12,.83,.24,1,STEEL,METALM,32);
+  cyl(o,0,1.27,-.12,.72,.12,1,DARK,METALM,32);
+  ellipsoid(o,0,1.39,-.12,.94,.22,1.58,DARK,METALM,32,20);
+  rbox(o,0,1.48,-.1,1.82,.18,2.72,STEEL,METALM,.12);
   for(const side of[-1,1]){
-   prism(o,[[-1.62,1.3],[-1.52,1.56],[-1.3,1.65],[-1.12,1.58],[-1.18,1.36]],side*.91,.035,YEL2,PAINT);
-   cyl(o,side*.94,1.43,-1.36,.055,.18,0,CHROME,METALM,12);
-   /* passarela lateral, degraus e corrimão de acesso */
-   prism(o,[[-.8,1.25],[.55,1.25],[.62,1.34],[-.78,1.34]],side*.98,.12,DARK,METALM);
-   for(let i=0;i<3;i++)rbox(o,side*1.02,1.38,-.55+i*.28,.12,.045,.18,CHROME,METALM,.018);
-   cyl(o,side*.98,1.62,-.48,.025,.48,1,YEL2,PAINT,10);
-   cyl(o,side*.98,1.84,-.48,.025,.48,1,YEL2,PAINT,10);
-   cyl(o,side*.98,1.85,-.48,.025,.62,2,YEL2,PAINT,10);
-   /* grelhas de ventilação laterais e dobradiças */
-   for(let i=0;i<6;i++)rbox(o,side*.965,1.56,-1.25+i*.095,.025,.22,.035,DARK,METALM,.012);
-   for(let i=0;i<3;i++)cyl(o,side*.99,1.42,-.9+i*.14,.025,.08,2,CHROME,METALM,8);
+   rbox(o,side*.94,1.43,-.12,.16,.13,2.25,DARK,METALM,.05);
+   rbox(o,side*.99,1.35,-.25,.16,.08,1.55,YEL2,PAINT,.035);
+   for(let i=0;i<4;i++)rbox(o,side*1.02,1.51,-.78+i*.24,.12,.035,.13,CHROME,METALM,.012);
   }
-  grille(o,.48,1.49,.76,.58,.34);
-  for(let i=0;i<7;i++)rbox(o,1.005,1.49,-.2+i*.1,.025,.28,.035,DARK,METALM,.01);
-  /* cabine de operador com para-brisa inclinado, laterais e teto próprios */
-  const cabOuter=[[-.73,1.62],[-.73,2.62],[-.56,2.91],[-.35,3.02],[.34,3.02],[.58,2.78],[.64,1.64]];
-  const cabGlass=[[-.64,1.78],[-.64,2.59],[-.49,2.79],[-.31,2.88],[.27,2.88],[.48,2.72],[.53,1.79]];
-  prism(o,cabOuter,-.64,.94,DARK,METALM);
-  prism(o,cabGlass,-.64,.865,GLASS,GLASSM);
-  /* molduras estruturais grossas, pilares e teto amarelo */
-  prism(o,[[-.77,2.59],[-.61,2.88],[-.48,2.96],[-.36,2.96],[-.51,2.76]],-.64,1.02,YEL2,PAINT);
-  prism(o,[[.22,2.91],[.37,2.91],[.65,2.69],[.57,2.58],[.42,2.73]],-.64,1.02,YEL2,PAINT);
-  prism(o,[[-.78,2.91],[.38,2.91],[.47,3.08],[-.72,3.08]],-.64,1.12,YEL,PAINT);
+  /* contrapeso traseiro moldado, com ombros arredondados e saia inferior */
+  ellipsoid(o,0,1.63,-1.32,.91,.43,.63,YEL2,PAINT,36,22);
+  ellipsoid(o,0,1.68,-1.48,.84,.39,.48,YEL,PAINT,36,22);
+  ellipsoid(o,0,1.34,-1.35,.88,.16,.58,DARK,METALM,32,16);
+  ellipsoid(o,0,1.78,-1.12,.73,.25,.48,YEL,PAINT,32,18);
+  /* capô do motor traseiro: volume inclinado, painéis e grelhas laterais */
+  ellipsoid(o,0,1.78,-.77,.78,.37,.62,YEL,PAINT,36,22);
+  ellipsoid(o,0,1.98,-.92,.68,.16,.43,YEL2,PAINT,32,18);
   for(const side of[-1,1]){
-   cyl(o,-.64+side*.49,2.2,-.69,.045,1.02,1,DARK,METALM,12);
-   cyl(o,-.64+side*.49,2.2,-.69,.025,1.02,1,YEL2,PAINT,10);
-   /* dobradiças, maçaneta e espelho */
-   cyl(o,-.64+side*.51,2.02,-.32,.035,.12,1,CHROME,METALM,10);
-   cyl(o,-.64+side*.57,2.36,.22,.035,.32,1,DARK,METALM,10);
-   rbox(o,-.64+side*.62,2.54,.22,.22,.16,.12,DARK,METALM,.035);
-   rbox(o,-.64+side*.62,2.55,.29,.16,.1,.025,GLASS,GLASSM,.015);
+   ellipsoid(o,side*.79,1.73,-.78,.12,.25,.48,YEL2,PAINT,20,14);
+   for(let i=0;i<7;i++)rbox(o,side*.89,1.77,-1.02+i*.105,.025,.22,.045,DARK,METALM,.012);
+   for(let i=0;i<3;i++)cyl(o,side*.91,1.48,-.98+i*.2,.035,.08,2,CHROME,METALM,10);
+   /* passarela, corrimão e degraus de acesso */
+   rbox(o,side*.98,1.52,.12,.22,.12,1.12,DARK,METALM,.045);
+   for(let i=0;i<3;i++)rbox(o,side*1.02,1.38,-.22+i*.25,.18,.055,.17,CHROME,METALM,.018);
+   cyl(o,side*.98,1.78,-.02,.025,.48,1,YEL2,PAINT,10);
+   cyl(o,side*.98,1.98,-.02,.025,.48,1,YEL2,PAINT,10);
+   cyl(o,side*.98,2.0,-.02,.025,.62,2,YEL2,PAINT,10);
   }
-  /* limpador no para-brisa frontal, faróis de trabalho e giroflex */
-  cyl(o,-.64,2.22,.55,.018,.62,0,DARK,METALM,8);
-  cyl(o,-.64,2.25,.55,.018,.48,0,CHROME,METALM,8);
+  /* cabine ROPS: caixa estrutural inclinada, vidro amplo e teto espesso */
+  const shell=[[-.62,1.56],[-.62,2.55],[-.48,2.83],[-.28,2.96],[.30,2.96],[.56,2.68],[.62,1.56]];
+  const glazing=[[-.52,1.78],[-.52,2.52],[-.39,2.72],[-.24,2.82],[.22,2.82],[.45,2.62],[.49,1.78]];
+  prism(o,shell,-.62,1.02,DARK,METALM);
+  prism(o,glazing,-.62,.91,GLASS,GLASSM);
+  /* pilares metálicos reforçados e molduras dos vidros */
   for(const side of[-1,1]){
-   cyl(o,-.64+side*.37,2.82,.35,.07,.08,0,LAMP,GLOW,12);
-   cyl(o,-.64+side*.37,3.12,-.4,.09,.12,1,AMBER,GLOW,12);
+   cyl(o,-.62+side*.49,2.22,-.56,.055,1.18,1,DARK,METALM,14);
+   cyl(o,-.62+side*.49,2.22,-.56,.028,1.12,1,YEL2,PAINT,12);
+   cyl(o,-.62+side*.49,2.18,.48,.05,1.08,1,DARK,METALM,14);
+   cyl(o,-.62+side*.49,2.18,.48,.026,1.02,1,YEL2,PAINT,12);
+   /* porta, dobradiças e maçaneta */
+   rbox(o,-.62+side*.515,2.02,-.02,.035,.66,.62,DARK,METALM,.018);
+   cyl(o,-.62+side*.54,2.02,-.30,.025,.13,1,CHROME,METALM,10);
+   rbox(o,-.62+side*.55,2.13,.10,.035,.12,.09,CHROME,METALM,.015);
+   /* espelho externo e braço de suporte */
+   cyl(o,-.62+side*.59,2.42,.28,.025,.32,1,STEEL,METALM,10);
+   rbox(o,-.62+side*.65,2.57,.28,.2,.16,.1,DARK,METALM,.035);
+   rbox(o,-.62+side*.65,2.58,.337,.14,.105,.018,GLASS,GLASSM,.01);
   }
-  /* escape, tampa de combustível e caixa de ferramentas */
-  cyl(o,.78,2.05,-1.02,.075,.72,1,STEEL,METALM,14);
-  cyl(o,.78,2.43,-1.02,.095,.12,1,DARK,METALM,14);
-  cyl(o,-.82,1.72,-1.48,.09,.06,1,CHROME,METALM,12);
-  rbox(o,.83,1.29,-.78,.25,.18,.42,DARK,METALM,.045);
-  /* base giratória e coroa de giro visível sobre o chassi */
-  cyl(o,0,1.12,-.12,.76,.22,1,STEEL,METALM,32);
-  cyl(o,0,1.25,-.12,.66,.12,1,DARK,METALM,32);
-  cyl(o,0,1.34,-.12,.55,.08,1,YEL2,PAINT,32);
-  /* suporte reforçado da lança, pinos e buchas */
-  prism(o,[[.35,1.32],[.48,1.78],[.76,1.91],[1.03,1.75],[1.08,1.38]],.26,.7,YEL2,PAINT);
+  prism(o,[[-.69,2.82],[-.48,3.02],[.34,3.02],[.58,2.78],[.48,2.72],[-.48,2.84]],-.62,1.14,YEL,PAINT);
+  rbox(o,-.62,3.015,-.02,1.12,.12,1.18,YEL2,PAINT,.07);
+  /* limpador, faróis de trabalho e sinalizador */
+  rbox(o,-.62,2.25,.535,.48,.025,.025,DARK,METALM,.01);
+  rbox(o,-.48,2.28,.55,.27,.025,.025,CHROME,METALM,.008);
   for(const side of[-1,1]){
-   cyl(o,.26+side*.37,1.66,.72,.19,.13,0,STEEL,METALM,20);
-   cyl(o,.26+side*.44,1.66,.72,.105,.04,0,CHROME,METALM,16);
+   cyl(o,-.62+side*.39,2.82,.45,.075,.08,0,LAMP,GLOW,14);
+   cyl(o,-.62+side*.39,3.13,-.32,.085,.13,1,AMBER,GLOW,14);
+  }
+  /* escape, tampa do motor, caixa de ferramentas e suporte da lança */
+  cyl(o,.73,2.12,-.91,.085,.72,1,STEEL,METALM,16);
+  cyl(o,.73,2.52,-.91,.11,.13,1,DARK,METALM,16);
+  cyl(o,-.82,1.78,-1.28,.085,.055,1,CHROME,METALM,14);
+  rbox(o,.83,1.48,-.62,.27,.22,.48,DARK,METALM,.055);
+  /* pedestal frontal com reforços triangulares e pinos passantes */
+  prism(o,[[.28,1.38],[.38,1.72],[.62,1.94],[.91,1.88],[1.08,1.62],[1.04,1.38]],.25,.72,YEL2,PAINT);
+  for(const side of[-1,1]){
+   cyl(o,.25+side*.39,1.69,.73,.205,.16,0,STEEL,METALM,22);
+   cyl(o,.25+side*.49,1.69,.73,.115,.045,0,CHROME,METALM,18);
+   cyl(o,.25+side*.39,1.69,.73,.075,.18,0,DARK,METALM,16);
   }
  });
+ /* lança principal: seção oval afunilada, reforços fundidos e linhas hidráulicas */
  M_.boom=make(o=>{
-  /* lança principal: seção larga junto ao pivô e afunilada na ponta */
-  prism(o,[[0,-.16],[.04,-.28],[.22,-.34],[.48,-.27],[.78,-.18],[1,-.1],[1,.13],[.76,.22],[.46,.31],[.2,.34],[.03,.24]],0,.92,YEL,PAINT);
-  prism(o,[[.08,-.1],[.18,-.22],[.48,-.17],[.82,-.09],[.98,-.03],[.98,.06],[.76,.13],[.45,.22],[.18,.25]],.43,.12,YEL2,PAINT);
+  cyl(o,0,0,.5,.225,1,2,YEL,PAINT,28,.135);
+  ellipsoid(o,0,.015,.18,.235,.235,.19,YEL2,PAINT,24,16);
+  ellipsoid(o,0,.01,.83,.15,.16,.17,YEL2,PAINT,24,16);
   for(const side of[-1,1]){
-   cyl(o,side*.24,.04,.1,.105,.24,0,STEEL,METALM,14);
-   cyl(o,side*.24,.04,.9,.105,.24,0,STEEL,METALM,14);
-   cyl(o,side*.24,.04,.1,.06,.27,0,CHROME,METALM,12);
-   /* tubos hidráulicos presos ao braço */
-   cyl(o,side*.29,.28,.48,.025,.7,2,DARK,METALM,10);
-   cyl(o,side*.29,.31,.48,.018,.68,2,CHROME,METALM,10);
-   rbox(o,side*.3,.31,.28,.055,.08,.09,DARK,METALM,.018);
-   rbox(o,side*.3,.31,.7,.055,.08,.09,DARK,METALM,.018);
+   cyl(o,side*.205,0,.08,.105,.16,0,STEEL,METALM,16);
+   cyl(o,side*.205,0,.08,.061,.19,0,CHROME,METALM,14);
+   cyl(o,side*.205,0,.92,.09,.16,0,STEEL,METALM,16);
+   cyl(o,side*.205,0,.92,.05,.19,0,CHROME,METALM,14);
+   /* linhas hidráulicas protegidas e abraçadeiras */
+   cyl(o,side*.12,.205,.49,.026,.78,2,DARK,METALM,12,.018);
+   cyl(o,side*.12,.229,.49,.014,.74,2,CHROME,METALM,10,.012);
+   for(const z of[.22,.72])rbox(o,side*.12,.22,z,.07,.065,.07,DARK,METALM,.018);
   }
+  /* reforço central da lança e olhais de articulação */
+  rbox(o,0,.19,.5,.12,.045,.62,YEL2,PAINT,.025);
  });
+ /* braço secundário: peça mais estreita, ponta forjada e circuito hidráulico */
  M_.stick=make(o=>{
-  /* braço secundário mais estreito, com ponta de articulação forjada */
-  prism(o,[[0,-.13],[.05,-.22],[.25,-.24],[.55,-.17],[.83,-.1],[1,-.08],[1,.12],[.8,.18],[.52,.24],[.22,.25],[.04,.18]],0,.72,YEL,PAINT);
-  prism(o,[[.08,-.08],[.25,-.16],[.58,-.1],[.88,-.035],[.98,.035],[.75,.11],[.45,.17],[.18,.18]],.32,.1,YEL2,PAINT);
+  cyl(o,0,0,.5,.155,1,2,YEL,PAINT,26,.105);
+  ellipsoid(o,0,0,.13,.17,.18,.16,YEL2,PAINT,22,14);
+  ellipsoid(o,0,0,.88,.12,.13,.14,YEL2,PAINT,22,14);
   for(const side of[-1,1]){
-   cyl(o,side*.19,.02,.1,.075,.2,0,STEEL,METALM,12);
-   cyl(o,side*.19,.02,.9,.075,.2,0,STEEL,METALM,12);
-   cyl(o,side*.19,.02,.1,.04,.23,0,CHROME,METALM,10);
-   cyl(o,side*.2,.22,.48,.022,.58,2,DARK,METALM,8);
-   rbox(o,side*.21,.22,.42,.04,.05,.54,CHROME,METALM,.015);
+   cyl(o,side*.145,0,.08,.085,.14,0,STEEL,METALM,14);
+   cyl(o,side*.145,0,.08,.05,.17,0,CHROME,METALM,12);
+   cyl(o,side*.145,0,.92,.075,.14,0,STEEL,METALM,14);
+   cyl(o,side*.145,0,.92,.045,.17,0,CHROME,METALM,12);
+   cyl(o,side*.11,.14,.48,.018,.68,2,DARK,METALM,10,.014);
   }
- }); M_.dozer=make(o=>{
+  rbox(o,0,.145,.48,.07,.045,.55,YEL2,PAINT,.018);
+ });
+ M_.dozer=make(o=>{
   /* capô e chassi com volumes ovais contínuos */
   ellipsoid(o,0,1.03,.05,.91,.48,1.42,DARK,METALM);
   ellipsoid(o,0,1.42,.48,.82,.52,.92,YEL2,PAINT);
