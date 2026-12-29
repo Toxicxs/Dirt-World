@@ -1,0 +1,44 @@
+name: Download GLB models for inspection
+
+on:
+  push:
+    paths:
+      - ".github/workflows/download-glb-models.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  download-models:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all six GLB models from the Dirtworld release
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p models
+          base="https://github.com/Toxicxs/Dirt-World/releases/download/Dirtworld"
+          files=(
+            "caterpillar_140h_motor_grader.glb"
+            "hyundai_excavator.glb"
+            "hyundai_hl975a_wheel_loader.glb"
+            "jcb_backhoe_loader_3cx_tractor.glb"
+            "komatsu_d51pxi-24_dozer.glb"
+            "pete-_driving_articulated_dump_truck.glb"
+          )
+          for file in "${files[@]}"; do
+            echo "Baixando ${file}..."
+            curl --fail --location --retry 3 --retry-delay 2 --silent --show-error "$base/$file" -o "models/$file"
+            test -s "models/$file"
+            sha256sum "models/$file" >> models/SHA256SUMS.txt
+            ls -lh "models/$file"
+          done
+          echo "Todos os seis arquivos foram baixados."
+          du -sh models
+      - name: Upload models as a short-lived artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dirt-world-glb-models
+          path: models/
+          if-no-files-found: error
+          retention-days: 3
