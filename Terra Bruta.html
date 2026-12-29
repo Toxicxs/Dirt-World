@@ -323,15 +323,18 @@ function ground(v,len,width=1){const s=Math.sin(v.a),c=Math.cos(v.a),cx=Math.cos
    receber a mesma tração que outra apoiada em solo firme. */
 function contactGrip(m,n){const P=DYN[n],sn=Math.sin(m.a),cs=Math.cos(m.a),px=Math.cos(m.a),pz=-Math.sin(m.a);
  const pts=[[0,0],[P.len*.72,0],[-P.len*.72,0],[0,(P.width||1)*.78],[0,-(P.width||1)*.78]];
- let totalGrip=0;
+ const load=m.cap?clamp(total(m.load)/m.cap,0,1):0;let totalGrip=0,minGrip=1;
  for(const [f,l] of pts){const x=m.x+sn*f+px*l,z=m.z+cs*f+pz*l,ix=I(Math.round(x),Math.round(z));
   const waterDepth=sample(W,x,z),mud=clamp(waterDepth*2.5+(wet-.1)*.55,0,1),mat=matAt(ix);
-  const loss=(mat===SAND?.14:mat===CLAY?wet*.3:0)*(n===0?.4:1)
+  const soft=1-sample(COMP,x,z)*.5,loadFactor=1+load*.3;
+  const loss=((mat===SAND?.14:mat===CLAY?wet*.3:0)*(n===0?.4:1)
    +sample(PUD,x,z)*(n===0?.15:.4)+sample(LOOSE,x,z)*(n===0?.05:.15)
-   +mud*(1-sample(COMP,x,z)*.5)*(n===0?.2:n===3?.65:n===4?.35:.5);
-  totalGrip+=1-loss;
+   +mud*soft*(n===0?.2:n===3?.65:n===4?.35:.5))*loadFactor;
+  const pointGrip=clamp(1-loss,.12,1);totalGrip+=pointGrip;minGrip=Math.min(minGrip,pointGrip);
  }
- return clamp(totalGrip/pts.length,.18,1);
+ /* o ponto mais atolado limita o conjunto, sem anular a tração dos demais apoios */
+ const average=totalGrip/pts.length;
+ return clamp(average*.72+minGrip*.28,.18,1);
 }
 /* molas: o corpo balança, empina ao arrancar, mergulha ao frear e inclina na curva */
 function suspend(m,n,dt,acc,yaw){const P=DYN[n],g=ground(m,P.len,P.width||1);
