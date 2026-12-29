@@ -46,11 +46,31 @@ func _run_physics_smoke_test() -> void:
 		push_error("SMOKE_TEST_FAIL: heavy machinery display yard is missing")
 		quit(1)
 		return
-	for imported_mesh in asset_yard.find_children("*", "MeshInstance3D", true, false):
-		if (imported_mesh as MeshInstance3D).mesh == null:
-			push_error("SMOKE_TEST_FAIL: display yard contains a null mesh resource")
+	var display_model_count := 0
+	for display_model_node in asset_yard.get_children():
+		if not (display_model_node is Node3D) or display_model_node.name == "DeliveredSoilPile":
+			continue
+		display_model_count += 1
+		var actual_geometry_count := 0
+		var display_mesh_nodes := (display_model_node as Node3D).find_children("*", "MeshInstance3D", true, false)
+		if display_model_node is MeshInstance3D:
+			display_mesh_nodes.append(display_model_node)
+		for imported_mesh in display_mesh_nodes:
+			var mesh_instance := imported_mesh as MeshInstance3D
+			if mesh_instance.mesh == null:
+				push_error("SMOKE_TEST_FAIL: display yard contains a null mesh resource")
+				quit(1)
+				return
+			if mesh_instance.visible and mesh_instance.mesh.get_aabb().size.length() > 0.1:
+				actual_geometry_count += 1
+		if actual_geometry_count == 0:
+			push_error("SMOKE_TEST_FAIL: display machine has no visible non-placeholder geometry: " + display_model_node.name)
 			quit(1)
 			return
+	if display_model_count < 8:
+		push_error("SMOKE_TEST_FAIL: expected eight imported display machines, found " + str(display_model_count))
+		quit(1)
+		return
 	var rock_field := scene.get_node_or_null("RockField") as Node3D
 	if rock_field == null or rock_field.get_child_count() < 20:
 		push_error("SMOKE_TEST_FAIL: mine boulder field and collision obstacles missing")
