@@ -413,8 +413,10 @@ function update(dt){
   for(let j=0;j<V.length;j++){if(j===n)continue;const g=gap(n,m.x,m.z,m.a,j);
    if(g<0&&g<gap(n,ox,oz,oa,j)-1e-4){m.x=ox;m.z=oz;m.a=oa;if(n===cur)cam.yaw-=da;m.v*=-.15;m.side=0;m.w=0;break;}}
   /* bate e desliza: tira só a velocidade que ia contra o obstáculo */
-  const bump=(cx,cz2,rad)=>{const dx=m.x-cx,dz=m.z-cz2,d=Math.hypot(dx,dz)||.01;if(d>=rad)return;
-   const nx=dx/d,nz2=dz/d,fx=Math.sin(m.a),fz=Math.cos(m.a);let wx=fx*m.v+fz*m.side,wz=fz*m.v-fx*m.side;const into=wx*nx+wz*nz2;
+  const bump=(cx,cz2,rad)=>{const dx=m.x-cx,dz=m.z-cz2,d=Math.hypot(dx,dz);if(d>=rad)return;
+   /* distância zero precisa de uma normal definida pela orientação da máquina;
+      caso contrário a correção de posição seria nula e o obstáculo prenderia o veículo. */
+   const nx=d>.001?dx/d:Math.cos(m.a),nz2=d>.001?dz/d:-Math.sin(m.a),fx=Math.sin(m.a),fz=Math.cos(m.a);let wx=fx*m.v+fz*m.side,wz=fz*m.v-fx*m.side;const into=wx*nx+wz*nz2;
    m.x+=nx*(rad-d);m.z+=nz2*(rad-d);
    if(into<-2.2)sfx('thud');
    if(into<0){wx-=nx*into*1.15;wz-=nz2*into*1.15;m.v=wx*fx+wz*fz;m.side=wx*fz-wz*fx;}};
