@@ -2,7 +2,7 @@ name: Build Dirt World Android APK
 
 on:
   push:
-    branches: [ main, android-apk-test ]
+    branches: [ main, android-apk-test, gameplay/minerios-diferentes ]
   workflow_dispatch:
 
 permissions:
