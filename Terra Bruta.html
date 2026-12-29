@@ -125,12 +125,13 @@ const EARTH=0,CLAY=1,SAND=2,KEYS=['d','c','s'],MT=new Uint8Array(N*N),W=new Floa
 const SANDS=[{x:42,z:62,r:9},{x:86,z:72,r:11}],POND={x:30,z:66,r:8};
 function matAt(i){if(MT[i])return MT[i]-1;if(BASE[i]-H[i]>1.3)return CLAY;const x=i%N,z=i/N|0;return SANDS.some(p=>Math.hypot(x-p.x,z-p.z)<p.r+vnoise(x/3,z/3)*3-1.5)?SAND:EARTH;}
 const put_=(load,i,a)=>{const k=KEYS[matAt(i)];load[k]=(load[k]||0)+a;};
-function dig(x,z,r,depth,load,cap){let got=0;
- cells(x,z,r,(i,w)=>{let a=Math.min(depth*w,H[i]-1,cap-total(load));if(a<=0)return;
-  const gf=Math.min(G[i],1),deep=ORE[i]&&BASE[i]-H[i]>1.2;H[i]-=a;got+=a;COMP[i]=0;LOOSE[i]=0;
+function dig(x,z,r,depth,load,cap){let got=0;const room=Math.max(0,cap-total(load));if(room<=.001)return 0;
+ cells(x,z,r,(i,w)=>{const available=room-got;if(available<=.001)return;
+  const a=Math.min(depth*w,Math.max(0,H[i]-1),available);if(a<=0)return;
+  const gf=clamp(G[i]||0,0,1),deep=ORE[i]&&BASE[i]-H[i]>1.2;H[i]-=a;got+=a;COMP[i]=0;LOOSE[i]=0;
   if(Math.hypot(i%N-QUARRY.x,(i/N|0)-QUARRY.z)<QUARRY.r){load.g+=a;}
-  else{if(deep){load.o+=a;load.oreKinds??=[0,0,0];load.oreKinds[(ORETYPE[i]||1)-1]+=a;}else{load.g+=a*gf*.5;put_(load,i,a*(1-gf*.5));}G[i]=Math.max(0,G[i]-a*1.5);}});
- if(got){cells(x,z,r,i=>{MT[i]=0;});touchArea(x,z,r);}return got;}
+  else{if(deep){load.o+=a;load.oreKinds??=[0,0,0];const kind=clamp((ORETYPE[i]||1)-1,0,2);load.oreKinds[kind]+=a;}else{load.g+=a*gf*.5;put_(load,i,a*(1-gf*.5));}G[i]=Math.max(0,G[i]-a*1.5);}});
+ if(got>.001){cells(x,z,r,i=>{MT[i]=0;});touchArea(x,z,r);}return got;}
 function dump(x,z,r,load,amt){const t=total(load);if(t<=0)return 0;amt=Math.min(amt,t);
  const list=[];let W=0;cells(x,z,r,(i,w)=>{list.push([i,w]);W+=w;});if(!W)return 0;
  const fg=load.g/t,fd=load.d/t,fo=load.o/t,fc=(load.c||0)/t,fs=(load.s||0)/t,oreBefore=load.o,oreKinds=(load.oreKinds||[0,0,0]).slice(),kind=fs>fd&&fs>fc?SAND:fc>fd?CLAY:EARTH;
