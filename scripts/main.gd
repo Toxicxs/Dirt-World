@@ -1459,7 +1459,7 @@ func _create_hud() -> void:
 	root.add_child(vehicle_status_label)
 	_update_vehicle_status()
 	save_status_label = Label.new()
-	save_status_label.position = Vector2(18, 246)
+	save_status_label.position = Vector2(350, 18)
 	save_status_label.add_theme_font_size_override("font_size", 12)
 	save_status_label.add_theme_color_override("font_color", Color(0.78, 0.9, 0.78))
 	root.add_child(save_status_label)
