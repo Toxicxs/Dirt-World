@@ -1,0 +1,24 @@
+name: Copiar modelos para um branch
+on:
+  push:
+    paths: [".github/workflows/copiar-modelos.yml"]
+permissions:
+  contents: write
+jobs:
+  copiar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - shell: bash
+        run: |
+          set -euo pipefail
+          git switch --orphan modelos
+          base="https://github.com/Toxicxs/Dirt-World/releases/download/Dirtworld"
+          for f in caterpillar_140h_motor_grader.glb komatsu_d51pxi-24_dozer.glb pete-_driving_articulated_dump_truck.glb; do
+            curl -fL --retry 3 "$base/$f" -o "$f"
+          done
+          git config user.name "github-actions"
+          git config user.email "github-actions@github.com"
+          git add *.glb
+          git commit -m "Modelos para o Terra Bruta"
+          git push origin modelos
