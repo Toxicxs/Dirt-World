@@ -85,9 +85,9 @@ function vnoise(x,z){const h=(a,b)=>{const s=Math.sin(a*127.1+b*311.7)*43758.545
 const DEPOT={x:28,z:100,r:8}, QUARRY={x:100,z:100,r:9}, CRUSHER={x:86,z:88,r:6.5};
 const SELLERS=[{...DEPOT,mult:1,label:'Depósito central'},{x:140,z:82,r:8,mult:1.2,label:'Compradora norte'},{x:78,z:145,r:8,mult:1.1,label:'Compradora sul'}];
 const DEPOSITS=[{x:34,z:30,r:8,type:1},{x:92,z:26,r:9,type:2},{x:106,z:62,r:6,type:3},{x:142,z:34,r:10,type:1},{x:142,z:108,r:9,type:2},{x:48,z:142,r:11,type:3},{x:108,z:145,r:9,type:1}];
-let stumps=[],trees=[],rocks=[],flags=[],charges=[],money=0,stats={trees:0,rocks:0,ore:0,road:0,lap:0},done=[];
+let stumps=[],trees=[],rocks=[],flags=[],charges=[],crushJobs=[],crusherStock=[0,0,0],money=0,stats={trees:0,rocks:0,ore:0,road:0,lap:0},done=[];
 function generate(){
- seed=7;stumps=[];trees=[];rocks=[];flags=[];charges=[];money=0;done=[];stats={trees:0,rocks:0,ore:0,road:0,lap:0};
+ seed=7;stumps=[];trees=[];rocks=[];flags=[];charges=[];crushJobs=[];crusherStock=[0,0,0];money=0;done=[];stats={trees:0,rocks:0,ore:0,road:0,lap:0};
  for(let z=0;z<N;z++)for(let x=0;x<N;x++){
   let h=4+vnoise(x/22,z/22)*4+vnoise(x/8,z/8)*1.1;
   for(const [p,base] of [...SELLERS.map(p=>[p,5.5]),[QUARRY,5.5],[CRUSHER,5.5],[{x:64,z:92,r:10},5.6]]){
@@ -152,7 +152,7 @@ function knockTree(t,dir){if(t.fall)return;sfx('tree');t.fall=.01;t.dir=dir;stat
 const held={};
 function actions(){const v=V[cur];
  if(cur===0)return[['blade',blade?'Lâmina baixa':'Lâmina alta'],['drop','Soltar terra']];
- if(cur===1)return[['bucket',v.rock&&Math.hypot(v.x-CRUSHER.x,v.z-CRUSHER.z)<CRUSHER.r+3?'Britar pedra':total(v.load)>.1||v.rock?'Despejar':'Cavar'],['armR','Braço ⟳'],['armL','⟲ Braço'],['reach',v.reach>4?'Encolher':'Esticar'],['dynamite','Dinamite']];
+ if(cur===1)return[['bucket',v.rock&&Math.hypot(v.x-CRUSHER.x,v.z-CRUSHER.z)<CRUSHER.r+3?'Processar pedra':!v.rock&&Math.hypot(v.x-CRUSHER.x,v.z-CRUSHER.z)<CRUSHER.r+3&&crusherStock.some(q=>q>.05)?'Carregar minério':total(v.load)>.1||v.rock?'Despejar':'Cavar'], ['armR','Braço ⟳'],['armL','⟲ Braço'],['reach',v.reach>4?'Encolher':'Esticar'],['dynamite','Dinamite']];
  if(cur===2)return[['tip','Descarregar'],['gravel','Carregar cascalho']];
  if(cur===4)return[];
  return[['flag','Marcar bandeira'],['unflag','Limpar pista'],['upright','Voltar à pista']];}
@@ -164,8 +164,9 @@ function act(name){const v=V[cur];
  if(name==='drop'){const x=v.x+Math.sin(v.a)*3,z=v.z+Math.cos(v.a)*3;if(!dump(x,z,2.2,v.load,99))say('A lâmina está vazia.');}
  if(name==='dynamite'){if(charges.length>=8){say('Há muitas cargas ativas. Aguarde a detonação.');return;}const [x,z]=bucketPos(v);charges.push({x,z,t:2.8,r:3.6});say('Dinamite posicionada. Afaste a máquina!');}
   if(name==='bucket'){const [x,z]=bucketPos(v);const truck=V[2];
-  if(v.rock){if(Math.hypot(v.x-CRUSHER.x,v.z-CRUSHER.z)<CRUSHER.r+3){const type=v.rock.oreType||1,qty=Math.min(Math.max(0,v.cap-total(v.load)),Math.max(.5,v.rock.s*1.8));if(qty<.1){say('Caçamba cheia. Descarregue o minério primeiro.');return;}v.load.o+=qty;v.load.oreKinds??=[0,0,0];v.load.oreKinds[type-1]+=qty;v.rock=null;stats.rocks++;sfx('coin');say(`Britagem concluída: ${['ferro','cobre','ouro'][type-1]} +${qty.toFixed(1)} m³. Leve ao ponto de venda.`);}else{const oreType=v.rock.oreType||1;v.rock=null;money+=25;stats.rocks++;const rr={x,z,s:.6,oreType};rocks.push(rr);if(SELLERS.some(p=>Math.hypot(x-p.x,z-p.z)<p.r)){rocks.pop();money+=25;say('Pedra entregue no comprador! +$50');}}}
-  else if(total(v.load)>.1){
+  if(v.rock){if(Math.hypot(v.x-CRUSHER.x,v.z-CRUSHER.z)<CRUSHER.r+3){const type=v.rock.oreType||1,qty=Math.max(.5,v.rock.s*1.8);if(crushJobs.length>=6){say('Britador ocupado. Aguarde a fila liberar.');return;}crushJobs.push({type,qty,t:2.8+qty*.25});v.rock=null;stats.rocks++;sfx('hydraulic');say(`Pedra enviada ao britador. Processamento de ${['ferro','cobre','ouro'][type-1]} iniciado.`);}else{const oreType=v.rock.oreType||1;v.rock=null;money+=25;stats.rocks++;const rr={x,z,s:.6,oreType};rocks.push(rr);if(SELLERS.some(p=>Math.hypot(x-p.x,z-p.z)<p.r)){rocks.pop();money+=25;say('Pedra entregue no comprador! +$50');}}}
+  else if(Math.hypot(v.x-CRUSHER.x,v.z-CRUSHER.z)<CRUSHER.r+3&&crusherStock.some(q=>q>.05)){const room=Math.max(0,v.cap-total(v.load));let loaded=0;for(let k=0;k<3;k++){const q=Math.min(room-loaded,crusherStock[k]);if(q<=0)continue;v.load.o+=q;v.load.oreKinds??=[0,0,0];v.load.oreKinds[k]+=q;crusherStock[k]-=q;loaded+=q;}say(loaded>.05?`Minério processado carregado: ${loaded.toFixed(1)} m³.`:'Caçamba cheia.');}
+   else if(total(v.load)>.1){
    if(Math.hypot(x-truck.x+Math.sin(truck.a)*.9,z-truck.z+Math.cos(truck.a)*.9)<3){const room=truck.cap-total(truck.load),t=total(v.load),m=Math.min(room,t);
     for(const k of['d','g','o','c','s']){const q=(v.load[k]||0)*m/t;truck.load[k]=(truck.load[k]||0)+q;v.load[k]=(v.load[k]||0)-q;}truck.load.oreKinds??=[0,0,0];v.load.oreKinds??=[0,0,0];for(let k=0;k<3;k++){const q=(v.load.oreKinds[k]||0)*m/t;truck.load.oreKinds[k]+=q;v.load.oreKinds[k]-=q;}
     say(m>0?`Caminhão: ${total(truck.load).toFixed(0)}/${truck.cap} m³`:'Caminhão cheio!');}
@@ -322,7 +323,7 @@ function suspend(m,n,dt,acc,yaw){const P=DYN[n],g=ground(m,P.len);
  for(let i=0;i<3;i++){q.v[i]+=((t[i]-q.p[i])*P.k-q.v[i]*P.c)*dt;q.p[i]+=q.v[i]*dt;}
  if(q.p[0]<g[0]-.18){q.p[0]=g[0]-.18;q.v[0]=Math.max(0,q.v[0]);}}
 function update(dt){
- clock+=dt;for(let i=charges.length-1;i>=0;i--){charges[i].t-=dt;if(charges[i].t<=0){const c=charges.splice(i,1)[0];detonate(c);}}weatherT-=dt;if(weatherT<0){rain=rain?0:1;weatherT=rain?35:100;say(rain?'Vem chuva!':'O tempo abriu.');}
+ clock+=dt;for(let i=crushJobs.length-1;i>=0;i--){const job=crushJobs[i];job.t-=dt;if(job.t<=0){crusherStock[job.type-1]+=job.qty;crushJobs.splice(i,1);sfx('coin');say(`Britagem concluída: ${['ferro','cobre','ouro'][job.type-1]} pronto para carregar.`);}}for(let i=charges.length-1;i>=0;i--){charges[i].t-=dt;if(charges[i].t<=0){const c=charges.splice(i,1)[0];detonate(c);}}weatherT-=dt;if(weatherT<0){rain=rain?0:1;weatherT=rain?35:100;say(rain?'Vem chuva!':'O tempo abriu.');}
  wet=clamp(wet+(rain?dt/18:-dt/70),.1,1);
  const v=V[cur];
  const fwd=thr=clamp(-joy.y+((keys.w||keys.arrowup)?1:0)-((keys.s||keys.arrowdown)?1:0),-1,1);
@@ -446,6 +447,7 @@ function hud(){const v=V[cur],g=GOALS.findIndex((_,i)=>!done.includes(i));
  let s=`<b>$${money}</b> · ${rain?'chovendo':wet>.4?'lama':'tempo seco'} · aderência ${Math.round(grip*100)}%<br>`;
  s+=g<0?'Todas as metas cumpridas. A terra é sua!':`Meta: ${GOALS[g][0]} (${Math.min(GOALS[g][2],Math.floor(GOALS[g][1]()))}/${GOALS[g][2]})`;
  if(cur===4)s+='<br>Passe o rolo para alisar e firmar o chão';
+  if(cur===1&&Math.hypot(v.x-CRUSHER.x,v.z-CRUSHER.z)<CRUSHER.r+5)s+=`<br>Britador: ${crushJobs.length} em processamento · estoque ${crusherStock.map((q,i)=>`${['Fe','Cu','Au'][i]} ${q.toFixed(1)}`).join(' / ')}`;
  else if(cur<3){s+=`<br>Carga: ${total(v.load).toFixed(0)}/${v.cap} m³`;if(v.load.o>.5){const k=v.load.oreKinds||[v.load.o,0,0];s+=` (ferro ${(k[0]||0).toFixed(1)} · cobre ${(k[1]||0).toFixed(1)} · ouro ${(k[2]||0).toFixed(1)})`;}}
  else s+=`<br>${lap?'Volta: '+(clock-lap.t).toFixed(1)+' s':'Bandeiras: '+flags.length}${best?' · recorde '+best.toFixed(1)+' s':''}`;
  $('info').innerHTML=s;}
