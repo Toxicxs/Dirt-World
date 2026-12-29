@@ -2398,15 +2398,15 @@ func _clean_empty_model_mesh_nodes(model_root: Node3D) -> bool:
 	if model_root is MeshInstance3D:
 		var root_mesh := model_root as MeshInstance3D
 		if root_mesh.mesh == null:
+			# Não ocultar o nó raiz: em GLBs ele pode ser pai das malhas reais.
 			root_mesh.mesh = empty_mesh_placeholder
-			root_mesh.visible = false
 			root_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var mesh_nodes := model_root.find_children("*", "MeshInstance3D", true, false)
 	for mesh_node in mesh_nodes:
 		var mesh_instance := mesh_node as MeshInstance3D
 		if mesh_instance.mesh == null:
+			# O placeholder minúsculo mantém a hierarquia sem esconder os filhos.
 			mesh_instance.mesh = empty_mesh_placeholder
-			mesh_instance.visible = false
 			mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return true
 
@@ -2443,12 +2443,7 @@ func _attach_playable_model(target: CharacterBody3D, model_path: String, target_
 	var visible_mesh_count := 0
 	for mesh_node in mesh_nodes:
 		var mesh_instance := mesh_node as MeshInstance3D
-		if mesh_instance.mesh == null:
-			if mesh_instance == imported_scene:
-				imported_scene.free()
-				push_warning("Modelo jogável contém apenas nó MeshInstance3D vazio: " + model_path)
-				return
-			mesh_instance.free()
+		if mesh_instance.mesh == null or mesh_instance.mesh == empty_mesh_placeholder:
 			continue
 		mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		mesh_instance.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
@@ -2520,7 +2515,15 @@ func _route_imported_model_articulations(target: CharacterBody3D, model_root: No
 		var slot := _model_articulation_slot(target, candidate.name)
 		if slot.is_empty() or not destinations.has(slot):
 			continue
-		var mesh_count := 1 if candidate is MeshInstance3D and (candidate as MeshInstance3D).mesh != null else candidate.find_children("*", "MeshInstance3D", true, false).size()
+		var mesh_count := 0
+		if candidate is MeshInstance3D:
+			var candidate_mesh := candidate as MeshInstance3D
+			if candidate_mesh.mesh != null and candidate_mesh.mesh != empty_mesh_placeholder:
+				mesh_count += 1
+		for candidate_mesh_node in candidate.find_children("*", "MeshInstance3D", true, false):
+			var candidate_mesh_instance := candidate_mesh_node as MeshInstance3D
+			if candidate_mesh_instance.mesh != null and candidate_mesh_instance.mesh != empty_mesh_placeholder:
+				mesh_count += 1
 		if mesh_count <= 0:
 			continue
 		var ancestor := candidate.get_parent()
@@ -2547,7 +2550,7 @@ func _measure_model_bounds(root_node: Node3D, current: Node, parent_transform: T
 		current_transform = parent_transform * (current as Node3D).transform
 	if current is MeshInstance3D:
 		var mesh_instance := current as MeshInstance3D
-		if mesh_instance.mesh != null:
+		if mesh_instance.mesh != null and mesh_instance.mesh != empty_mesh_placeholder:
 			var local_bounds := mesh_instance.mesh.get_aabb()
 			for corner_index in range(8):
 				var corner := local_bounds.position + Vector3(
