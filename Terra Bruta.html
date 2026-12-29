@@ -317,7 +317,7 @@ const approach=(v,t,step)=>v<t?Math.min(t,v+step):Math.max(t,v-step);
 function ground(v,len,width=1){const s=Math.sin(v.a),c=Math.cos(v.a),cx=Math.cos(v.a),cz=-Math.sin(v.a);
  const h=(f,l)=>height(v.x+s*f+cx*l,v.z+c*f+cz*l);
  const fl=h(len,width),fr=h(len,-width),bl=h(-len,width),br=h(-len,-width);
- const front=(fl+fr)*.5,back=(bl+br)*.5,left=(fl+bl)*.5,right=(fr+br)*.5;
+ const front=(fl+fr)*.5,back=(bl+br)*.5,right=(fl+bl)*.5,left=(fr+br)*.5;
  return[(fl+fr+bl+br)*.25,Math.atan(clamp((front-back)/(2*len),-.7,.7)),Math.atan(clamp((right-left)/(2*width),-.5,.5))];}
 /* molas: o corpo balança, empina ao arrancar, mergulha ao frear e inclina na curva */
 function suspend(m,n,dt,acc,yaw){const P=DYN[n],g=ground(m,P.len,P.width||1);
