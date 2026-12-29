@@ -1398,6 +1398,29 @@ func _start_game() -> void:
 		title_layer.queue_free()
 	print("Dirt World: jogo iniciado pelo menu principal.")
 
+func _mobile_control_layout(viewport_size: Vector2) -> Dictionary:
+	# 25 ações em quatro colunas: dimensiona a grade para caber em paisagem 960x432.
+	var rows := 7
+	var gap_x := 4.0
+	var gap_y := 3.0
+	var button_h := clampf((viewport_size.y - 150.0) / float(rows), 26.0, 38.0)
+	var row_step := button_h + gap_y
+	var start_y := maxf(120.0, viewport_size.y - (float(rows) * button_h + float(rows - 1) * gap_y + 12.0))
+	var panel_width := minf(320.0, viewport_size.x * 0.48)
+	var button_w := clampf((panel_width - gap_x * 3.0) / 4.0, 44.0, 76.0)
+	var right_panel_width := button_w * 4.0 + gap_x * 3.0
+	var right_x := maxf(12.0, viewport_size.x - right_panel_width - 12.0)
+	var dpad_size := Vector2(58.0, 44.0)
+	return {
+		"button_w": button_w, "button_h": button_h, "gap_x": gap_x,
+		"right_x": right_x, "start_y": start_y, "row_step": row_step,
+		"dpad_size": dpad_size,
+		"dpad_forward": Vector2(92.0, viewport_size.y - 140.0),
+		"dpad_back": Vector2(92.0, viewport_size.y - 48.0),
+		"dpad_left": Vector2(28.0, viewport_size.y - 94.0),
+		"dpad_right": Vector2(156.0, viewport_size.y - 94.0)
+	}
+
 func _create_hud() -> void:
 	var layer := CanvasLayer.new()
 	layer.name = "MobileControls"
@@ -1414,7 +1437,7 @@ func _create_hud() -> void:
 	panel.add_child(label)
 	root.add_child(panel)
 	azurite_label = Label.new()
-	azurite_label.position = Vector2(18, 282)
+	azurite_label.position = Vector2(18, 246)
 	azurite_label.add_theme_font_size_override("font_size", 13)
 	azurite_label.add_theme_color_override("font_color", Color(0.35, 0.92, 1.0))
 	root.add_child(azurite_label)
@@ -1424,19 +1447,19 @@ func _create_hud() -> void:
 	soil_label.add_theme_font_size_override("font_size", 16)
 	root.add_child(soil_label)
 	mission_label = Label.new()
-	mission_label.position = Vector2(18, 198)
+	mission_label.position = Vector2(18, 182)
 	mission_label.add_theme_font_size_override("font_size", 14)
 	mission_label.add_theme_color_override("font_color", Color(1.0, 0.86, 0.48))
 	root.add_child(mission_label)
 	_update_soil_hud()
 	vehicle_status_label = Label.new()
-	vehicle_status_label.position = Vector2(18, 244)
+	vehicle_status_label.position = Vector2(18, 214)
 	vehicle_status_label.add_theme_font_size_override("font_size", 13)
 	vehicle_status_label.add_theme_color_override("font_color", Color(0.9, 0.94, 0.82))
 	root.add_child(vehicle_status_label)
 	_update_vehicle_status()
 	save_status_label = Label.new()
-	save_status_label.position = Vector2(18, 306)
+	save_status_label.position = Vector2(18, 246)
 	save_status_label.add_theme_font_size_override("font_size", 12)
 	save_status_label.add_theme_color_override("font_color", Color(0.78, 0.9, 0.78))
 	root.add_child(save_status_label)
@@ -1448,23 +1471,24 @@ func _create_hud() -> void:
 	_add_mobile_button(root, "TROCAR", "switch_vehicle", Vector2(16.0, 66.0), Vector2(88.0, 42.0))
 	_add_mobile_button(root, "A PÉ / MÁQUINA", "toggle_on_foot", Vector2(110.0, 66.0), Vector2(132.0, 42.0))
 	_add_mobile_button(root, "CLIMA", "toggle_rain", Vector2(252.0, 66.0), Vector2(78.0, 42.0))
-	_add_mobile_button(root, "BASCULAR +", "truck_bed_up", Vector2(viewport_size.x - 118.0, viewport_size.y - 252.0), Vector2(106.0, 42.0))
-	_add_mobile_button(root, "BASCULAR -", "truck_bed_down", Vector2(viewport_size.x - 118.0, viewport_size.y - 206.0), Vector2(106.0, 42.0))
-	_add_mobile_button(root, "▲", "move_forward", Vector2(92, viewport_size.y - 174), Vector2(58, 50))
-	_add_mobile_button(root, "▼", "move_back", Vector2(92, viewport_size.y - 62), Vector2(58, 50))
-	_add_mobile_button(root, "◀", "move_left", Vector2(28, viewport_size.y - 118), Vector2(58, 50))
-	_add_mobile_button(root, "▶", "move_right", Vector2(156, viewport_size.y - 118), Vector2(58, 50))
-	var button_w := clampf((viewport_size.x * 0.48 - 12.0) / 4.0, 44.0, 76.0)
-	var button_h := 46.0
-	var gap_x := 4.0
-	var right_panel_width := button_w * 4.0 + gap_x * 3.0
-	var right_x := viewport_size.x - right_panel_width - 12.0
-	var start_y := viewport_size.y - 204.0
+	var mobile_layout := _mobile_control_layout(viewport_size)
+	var dpad_size: Vector2 = mobile_layout["dpad_size"]
+	_add_mobile_button(root, "▲", "move_forward", mobile_layout["dpad_forward"], dpad_size)
+	_add_mobile_button(root, "▼", "move_back", mobile_layout["dpad_back"], dpad_size)
+	_add_mobile_button(root, "◀", "move_left", mobile_layout["dpad_left"], dpad_size)
+	_add_mobile_button(root, "▶", "move_right", mobile_layout["dpad_right"], dpad_size)
+	var button_w: float = mobile_layout["button_w"]
+	var button_h: float = mobile_layout["button_h"]
+	var gap_x: float = mobile_layout["gap_x"]
+	var right_x: float = mobile_layout["right_x"]
+	var start_y: float = mobile_layout["start_y"]
+	var row_step: float = mobile_layout["row_step"]
 	var controls := [
 		["CAB E", "cabin_right"], ["CAB D", "cabin_left"], ["CAM ◀", "camera_left"], ["CAM ▶", "camera_right"],
 		["LANÇA +", "boom_up"], ["LANÇA -", "boom_down"], ["BRAÇO +", "arm_up"], ["BRAÇO -", "arm_down"],
 		["FECHAR", "bucket_curl"], ["ABRIR", "bucket_dump"], ["CAVAR", "dig_ground"], ["CARREGAR / DESCARREGAR", "unload_soil"],
 		["ZOOM +", "camera_zoom_in"], ["ZOOM -", "camera_zoom_out"],
+		["BASCULAR +", "truck_bed_up"], ["BASCULAR -", "truck_bed_down"],
 		["LÂMINA ↓", "dozer_blade_lower"], ["LÂMINA ↑", "dozer_blade_raise"], ["NIVELAR", "dozer_grade"],
 		["MINERAR AZURITA", "mine_azurite"],
 		["BRAÇO PÁ +", "loader_arm_up"], ["BRAÇO PÁ -", "loader_arm_down"], ["FECHAR PÁ", "loader_bucket_curl"], ["ABRIR PÁ", "loader_bucket_dump"], ["RECOLHER", "loader_scoop"]
@@ -1472,7 +1496,7 @@ func _create_hud() -> void:
 	for i in range(controls.size()):
 		var row_index := int(i / 4)
 		var column_index := i % 4
-		var button_pos := Vector2(right_x + column_index * (button_w + gap_x), start_y + row_index * 49.0)
+		var button_pos := Vector2(right_x + column_index * (button_w + gap_x), start_y + row_index * row_step)
 		_add_mobile_button(root, controls[i][0], controls[i][1], button_pos, Vector2(button_w, button_h))
 	add_child(layer)
 
