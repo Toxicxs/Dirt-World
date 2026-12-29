@@ -343,7 +343,14 @@ function suspend(m,n,dt,acc,yaw){const P=DYN[n],g=ground(m,P.len,P.width||1);
     assenta mais que máquinas de esteira, sem alterar a altura do terreno. */
  const sag=load*(n===2?.09:.055);
  const t=[g[0]-sag,g[1]+clamp(acc*.012,-.09,.09),g[2]+clamp(yaw*m.v*.009,-.1,.1)];
- if(!m.sus)m.sus={p:g.slice(),v:[0,0,0]};const q=m.sus;
+ if(!m.sus)m.sus={p:g.slice(),v:[0,0,0],lastGround:g.slice()};const q=m.sus;
+ /* impactos curtos ao encontrar degraus de terreno: a velocidade da carroceria
+    recebe um impulso limitado, proporcional à mudança real sob os apoios. */
+ const prev=q.lastGround||g,dh=g[0]-prev[0],dp=g[1]-prev[1],dr=g[2]-prev[2];
+ if(Math.abs(dh)>.035)q.v[0]+=clamp(dh*2.2,-1.1,1.1);
+ if(Math.abs(dp)>.025)q.v[1]+=clamp(dp*1.8,-.55,.55);
+ if(Math.abs(dr)>.025)q.v[2]+=clamp(dr*1.8,-.55,.55);
+ q.lastGround=g.slice();
  /* subpassos evitam que quedas bruscas de FPS no celular façam a suspensão
     atravessar o terreno ou oscilar demais; a mola continua usando tempo real. */
  const steps=Math.max(1,Math.min(12,Math.ceil(dt*60))),h=dt/steps;
