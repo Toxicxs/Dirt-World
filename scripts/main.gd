@@ -2506,19 +2506,30 @@ func _attach_playable_model(target: CharacterBody3D, model_path: String, target_
 		push_warning("Modelo jogável possui poucas malhas: " + model_path + " (" + str(visible_mesh_count) + ")")
 
 func _model_articulation_slot(target: CharacterBody3D, node_name: String) -> String:
-	var key := node_name.to_lower().replace("_", "").replace("-", "")
+	# GLBs de fabricantes usam convenções diferentes; normalizar antes de classificar.
+	var key := node_name.to_lower().replace("_", "").replace("-", "").replace(" ", "").replace(".", "")
 	if target == excavator_vehicle:
-		if key.contains("bucket"): return "bucket"
-		if key.contains("stick") or key.contains("dipper") or key.contains("arm"): return "arm"
-		if key.contains("boom"): return "boom"
-		if key.contains("cab") or key.contains("upper"): return "cabin"
+		# Primeiro identificar os implementos e a lança principal para evitar que
+		# nomes compostos como BoomArm sejam confundidos com o braço secundário.
+		if key.contains("bucket") or key.contains("shovel") or key.contains("scoop"):
+			return "bucket"
+		if key.contains("mainboom") or key.contains("primaryboom") or key.contains("frontboom") or key.contains("boom") or key == "jib":
+			return "boom"
+		if key.contains("stick") or key.contains("dipper") or key.contains("secondaryarm") or key.contains("dipperarm") or key == "arm" or key.ends_with("arm"):
+			return "arm"
+		if key.contains("operatorcab") or key.contains("cab") or key.contains("cabin") or key.contains("upperstructure") or key.contains("superstructure") or key.contains("operatorhouse"):
+			return "cabin"
 	elif target == dump_truck:
-		if key.contains("dumpbed") or key.contains("dumpbody") or key.contains("bed"): return "bed"
+		if key.contains("dumpbed") or key.contains("dumpbody") or key.contains("tippingbody") or key.contains("tipperbody") or key == "bed":
+			return "bed"
 	elif target == bulldozer:
-		if key.contains("blade"): return "blade"
+		if key.contains("dozerblade") or key == "blade" or key.contains("angledozerblade") or key.contains("moldboard"):
+			return "blade"
 	elif target == wheel_loader:
-		if key.contains("bucket"): return "bucket"
-		if key.contains("loaderarm") or key.contains("liftarm") or key.contains("boom"): return "arm"
+		if key.contains("bucket") or key.contains("shovel") or key.contains("scoop"):
+			return "bucket"
+		if key.contains("loaderarm") or key.contains("liftarm") or key.contains("boom") or key.contains("bellcrank"):
+			return "arm"
 	return ""
 
 func _route_imported_model_articulations(target: CharacterBody3D, model_root: Node3D) -> Dictionary:
