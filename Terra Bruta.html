@@ -42,7 +42,7 @@ button.on{background:#d98a12;border-color:#ffd27a}
 </style></head><body>
 <div id="app">
 <canvas id="c"></canvas>
-<div id="top"><div id="info" class="p"></div><div style="display:flex;gap:5px"><button id="rainB" aria-label="Chuva">🌧️</button><button id="sndB" aria-label="Som">🔊</button><button id="landB" aria-label="Modo paisagem">🔄</button><button id="helpB">?</button></div></div>
+<div id="top"><div id="info" class="p"></div><div style="display:flex;gap:5px"><button id="rainB" aria-label="Chuva">🌧️</button><button id="sndB" aria-label="Som">🔊</button><button id="helpB">?</button></div></div>
 <div id="veh"></div>
 <div id="msg" class="p"></div>
 <div id="joy"><div id="knob"></div></div>
@@ -62,7 +62,7 @@ button.on{background:#d98a12;border-color:#ffd27a}
 <p><b>Celular:</b> alavanca à esquerda; arraste a tela para girar a câmera; pinça para zoom.<br>
 <b>Teclado:</b> WASD dirige, 1–5 troca de máquina, espaço/E/Q/R são os botões de ação, na ordem.</p>
 <button id="go" class="on">Jogar</button>
-<button id="goL">Jogar em paisagem</button>
+
 <button id="reset">Apagar tudo e começar de novo</button>
 </div></div>
 <div id="err">Este navegador não conseguiu iniciar o WebGL.</div>
@@ -72,33 +72,34 @@ button.on{background:#d98a12;border-color:#ffd27a}
 const $=id=>document.getElementById(id), cv=$('c');
 const gl=cv.getContext('webgl',{antialias:true});
 if(!gl){$('err').style.display='block';$('help').style.display='none';}
-const N=128, CELL=1, SIZE=N*CELL, KEY='terrabruta-v2';
+const N=160, CELL=1, SIZE=N*CELL, KEY='terrabruta-v2';
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
 
 /* ---------- mundo ---------- */
-const H=new Float32Array(N*N), G=new Float32Array(N*N), R=new Float32Array(N*N), ORE=new Uint8Array(N*N), BASE=new Float32Array(N*N), COMP=new Float32Array(N*N), LOOSE=new Float32Array(N*N);
+const H=new Float32Array(N*N), G=new Float32Array(N*N), R=new Float32Array(N*N), ORE=new Uint8Array(N*N), ORETYPE=new Uint8Array(N*N), BASE=new Float32Array(N*N), COMP=new Float32Array(N*N), LOOSE=new Float32Array(N*N);
 const I=(x,z)=>z*N+x;
 function vnoise(x,z){const h=(a,b)=>{const s=Math.sin(a*127.1+b*311.7)*43758.5453;return s-Math.floor(s)};
  const xi=Math.floor(x),zi=Math.floor(z),u=x-xi,v=z-zi,f=t=>t*t*(3-2*t);
  return (h(xi,zi)*(1-f(u))+h(xi+1,zi)*f(u))*(1-f(v))+(h(xi,zi+1)*(1-f(u))+h(xi+1,zi+1)*f(u))*f(v);}
-const DEPOT={x:28,z:100,r:8}, QUARRY={x:100,z:100,r:9};
-const DEPOSITS=[{x:34,z:30,r:8},{x:92,z:26,r:9},{x:106,z:62,r:6}];
-let stumps=[],trees=[],rocks=[],flags=[],money=0,stats={trees:0,rocks:0,ore:0,road:0,lap:0},done=[];
+const DEPOT={x:28,z:100,r:8}, QUARRY={x:100,z:100,r:9}, CRUSHER={x:86,z:88,r:6.5};
+const SELLERS=[{...DEPOT,mult:1,label:'Depósito central'},{x:140,z:82,r:8,mult:1.2,label:'Compradora norte'},{x:78,z:145,r:8,mult:1.1,label:'Compradora sul'}];
+const DEPOSITS=[{x:34,z:30,r:8,type:1},{x:92,z:26,r:9,type:2},{x:106,z:62,r:6,type:3},{x:142,z:34,r:10,type:1},{x:142,z:108,r:9,type:2},{x:48,z:142,r:11,type:3},{x:108,z:145,r:9,type:1}];
+let stumps=[],trees=[],rocks=[],flags=[],charges=[],crushJobs=[],crusherStock=[0,0,0],money=0,stats={trees:0,rocks:0,ore:0,road:0,lap:0},done=[];
 function generate(){
- seed=7;stumps=[];trees=[];rocks=[];flags=[];money=0;done=[];stats={trees:0,rocks:0,ore:0,road:0,lap:0};
+ seed=7;stumps=[];trees=[];rocks=[];flags=[];charges=[];crushJobs=[];crusherStock=[0,0,0];money=0;done=[];stats={trees:0,rocks:0,ore:0,road:0,lap:0};
  for(let z=0;z<N;z++)for(let x=0;x<N;x++){
   let h=4+vnoise(x/22,z/22)*4+vnoise(x/8,z/8)*1.1;
-  for(const [p,base] of [[DEPOT,5.5],[QUARRY,5.5],[{x:64,z:92,r:10},5.6]]){
+  for(const [p,base] of [...SELLERS.map(p=>[p,5.5]),[QUARRY,5.5],[CRUSHER,5.5],[{x:64,z:92,r:10},5.6]]){
    const d=Math.hypot(x-p.x,z-p.z),t=clamp((d-p.r)/9,0,1);h=h*t+base*(1-t);}
-  const i=I(x,z);{const d=Math.hypot(x-POND.x,z-POND.z);if(d<POND.r+4){const t=clamp((POND.r+4-d)/5,0,1);h=h*(1-t)+(5.6-clamp((POND.r-d)/4,0,1)*1.1)*t;}}H[i]=BASE[i]=h;MT[i]=0;W[i]=0;G[i]=0;R[i]=0;COMP[i]=0;ORE[i]=DEPOSITS.some(p=>Math.hypot(x-p.x,z-p.z)<p.r)?1:0;
+  const i=I(x,z);{const d=Math.hypot(x-POND.x,z-POND.z);if(d<POND.r+4){const t=clamp((POND.r+4-d)/5,0,1);h=h*(1-t)+(5.6-clamp((POND.r-d)/4,0,1)*1.1)*t;}}H[i]=BASE[i]=h;MT[i]=0;W[i]=0;G[i]=0;R[i]=0;COMP[i]=0;const dep=DEPOSITS.findIndex(p=>Math.hypot(x-p.x,z-p.z)<p.r);ORE[i]=dep>=0?1:0;ORETYPE[i]=dep>=0?DEPOSITS[dep].type:0;
   if(Math.hypot(x-QUARRY.x,z-QUARRY.z)<QUARRY.r)G[i]=1;
  }
- const free=(x,z,m)=>[DEPOT,QUARRY,POND,{x:64,z:92,r:12}].every(p=>Math.hypot(x-p.x,z-p.z)>p.r+m);
- while(trees.length<420){const x=3+rnd()*(N-6),z=3+rnd()*(N-6);
+ const free=(x,z,m)=>[...SELLERS,QUARRY,CRUSHER,POND,{x:64,z:92,r:12}].every(p=>Math.hypot(x-p.x,z-p.z)>p.r+m);
+ while(trees.length<950){const x=3+rnd()*(N-6),z=3+rnd()*(N-6);
   if(free(x,z,3)&&vnoise(x/17+9,z/17)>.42)trees.push({x,z,s:.8+rnd()*.7,fall:0,dir:0});}
  for(let k=0;k<260;k++)water();
- while(rocks.length<110){const x=3+rnd()*(N-6),z=3+rnd()*(N-6);if(free(x,z,2))rocks.push({x,z,s:.45+rnd()*.6});}
+ while(rocks.length<150){const x=3+rnd()*(N-6),z=3+rnd()*(N-6);if(free(x,z,2)){const near=DEPOSITS.map(p=>[Math.hypot(x-p.x,z-p.z),p.type]).sort((a,b)=>a[0]-b[0])[0],oreType=near[0]<22?near[1]:1+Math.floor(rnd()*3);rocks.push({x,z,s:.45+rnd()*.6,oreType});}}
 }
 function sample(A,x,z){x=clamp(x,0,N-1.001);z=clamp(z,0,N-1.001);const xi=x|0,zi=z|0,u=x-xi,v=z-zi,i=I(xi,zi);
  return (A[i]*(1-u)+A[i+1]*u)*(1-v)+(A[i+N]*(1-u)+A[i+N+1]*u)*v;}
@@ -124,20 +125,22 @@ const EARTH=0,CLAY=1,SAND=2,KEYS=['d','c','s'],MT=new Uint8Array(N*N),W=new Floa
 const SANDS=[{x:42,z:62,r:9},{x:86,z:72,r:11}],POND={x:30,z:66,r:8};
 function matAt(i){if(MT[i])return MT[i]-1;if(BASE[i]-H[i]>1.3)return CLAY;const x=i%N,z=i/N|0;return SANDS.some(p=>Math.hypot(x-p.x,z-p.z)<p.r+vnoise(x/3,z/3)*3-1.5)?SAND:EARTH;}
 const put_=(load,i,a)=>{const k=KEYS[matAt(i)];load[k]=(load[k]||0)+a;};
-function dig(x,z,r,depth,load,cap){let got=0;
- cells(x,z,r,(i,w)=>{let a=Math.min(depth*w,H[i]-1,cap-total(load));if(a<=0)return;
-  const gf=Math.min(G[i],1),deep=ORE[i]&&BASE[i]-H[i]>1.2;H[i]-=a;got+=a;COMP[i]=0;LOOSE[i]=0;LOOSE[i]=0;
+function dig(x,z,r,depth,load,cap){syncOreKinds(load);let got=0;const room=Math.max(0,cap-total(load));if(room<=.001)return 0;
+ cells(x,z,r,(i,w)=>{const available=room-got;if(available<=.001)return;
+  const a=Math.min(depth*w,Math.max(0,H[i]-1),available);if(a<=0)return;
+  const gf=clamp(G[i]||0,0,1),deep=ORE[i]&&BASE[i]-H[i]>1.2;H[i]-=a;got+=a;COMP[i]=0;LOOSE[i]=0;
   if(Math.hypot(i%N-QUARRY.x,(i/N|0)-QUARRY.z)<QUARRY.r){load.g+=a;}
-  else{if(deep)load.o+=a;else{load.g+=a*gf*.5;put_(load,i,a*(1-gf*.5));}G[i]=Math.max(0,G[i]-a*1.5);}});
- if(got){cells(x,z,r,i=>{MT[i]=0;});touchArea(x,z,r);}return got;}
-function dump(x,z,r,load,amt){const t=total(load);if(t<=0)return 0;amt=Math.min(amt,t);
+  else{if(deep){load.o+=a;load.oreKinds??=[0,0,0];const kind=clamp((ORETYPE[i]||1)-1,0,2);load.oreKinds[kind]+=a;}else{load.g+=a*gf*.5;put_(load,i,a*(1-gf*.5));}G[i]=Math.max(0,G[i]-a*1.5);}});
+ if(got>.001){cells(x,z,r,i=>{MT[i]=0;});touchArea(x,z,r);}return got;}
+function dump(x,z,r,load,amt){syncOreKinds(load);const t=total(load);if(t<=0)return 0;amt=Math.min(amt,t);
  const list=[];let W=0;cells(x,z,r,(i,w)=>{list.push([i,w]);W+=w;});if(!W)return 0;
- const fg=load.g/t,fd=load.d/t,fo=load.o/t,fc=(load.c||0)/t,fs=(load.s||0)/t,kind=fs>fd&&fs>fc?SAND:fc>fd?CLAY:EARTH;
+ const fg=load.g/t,fd=load.d/t,fo=load.o/t,fc=(load.c||0)/t,fs=(load.s||0)/t,oreBefore=load.o,oreKinds=syncOreKinds(load).slice(),kind=fs>fd&&fs>fc?SAND:fc>fd?CLAY:EARTH;
  for(const [i,w] of list){const a=amt*w/W;H[i]+=a;if(fg<.6)MT[i]=kind+1;if(fg>.4)G[i]=Math.min(1,G[i]+a*fg*2.5);else G[i]=Math.max(0,G[i]-a);R[i]=0;COMP[i]=0;LOOSE[i]=1;}
- load.g-=amt*fg;load.d-=amt*fd;load.o-=amt*fo;load.c=(load.c||0)-amt*fc;load.s=(load.s||0)-amt*fs;if(total(load)<.05)load.d=load.g=load.o=load.c=load.s=0;touchArea(x,z,r);return amt;}
+ load.g-=amt*fg;load.d-=amt*fd;load.o-=amt*fo;load.oreKinds??=[0,0,0];for(let k=0;k<3;k++)load.oreKinds[k]=Math.max(0,(oreKinds[k]||0)-(oreBefore>0?amt*fo*(oreKinds[k]||0)/oreBefore:0));load.c=(load.c||0)-amt*fc;load.s=(load.s||0)-amt*fs;if(total(load)<.05)load.d=load.g=load.o=load.c=load.s=0;touchArea(x,z,r);return amt;}
 
 /* ---------- máquinas ---------- */
-const L=()=>({d:0,g:0,o:0,c:0,s:0});
+const L=()=>({d:0,g:0,o:0,c:0,s:0,oreKinds:[0,0,0]});
+function syncOreKinds(load){const kinds=Array.isArray(load.oreKinds)?load.oreKinds:[0,0,0],clean=[0,1,2].map(i=>Math.max(0,Number(kinds[i])||0)),sum=clean.reduce((a,b)=>a+b,0),ore=Math.max(0,Number(load.o)||0);if(ore<=.001){load.oreKinds=[0,0,0];return load.oreKinds;}if(sum<=.001)load.oreKinds=[ore,0,0];else load.oreKinds=clean.map(q=>q*ore/sum);return load.oreKinds;}
 let V,cur=0,blade=true,rain=0,wet=.15,weatherT=90;
 function spawn(){V=[
  {k:'Trator',x:58,z:90,a:Math.PI,v:0,sp:6,turn:1.5,r:1.6,load:L(),cap:14},
@@ -151,21 +154,23 @@ function knockTree(t,dir){if(t.fall)return;sfx('tree');t.fall=.01;t.dir=dir;stat
 const held={};
 function actions(){const v=V[cur];
  if(cur===0)return[['blade',blade?'Lâmina baixa':'Lâmina alta'],['drop','Soltar terra']];
- if(cur===1)return[['bucket',total(v.load)>.1||v.rock?'Despejar':'Cavar'],['armR','Braço ⟳'],['armL','⟲ Braço'],['reach',v.reach>4?'Encolher':'Esticar']];
+ if(cur===1)return[['bucket',v.rock?(Math.hypot(v.x-CRUSHER.x,v.z-CRUSHER.z)<CRUSHER.r+3?'Processar pedra':'Soltar pedra'):Math.hypot(v.x-CRUSHER.x,v.z-CRUSHER.z)<CRUSHER.r+3&&crusherStock.some(q=>q>.05)?'Carregar minério':total(v.load)>.1?'Despejar':'Cavar'], ['armR','Braço ⟳'],['armL','⟲ Braço'],['reach',v.reach>4?'Encolher':'Esticar'],['dynamite','Dinamite']];
  if(cur===2)return[['tip','Descarregar'],['gravel','Carregar cascalho']];
  if(cur===4)return[];
  return[['flag','Marcar bandeira'],['unflag','Limpar pista'],['upright','Voltar à pista']];}
 function act(name){const v=V[cur];
  if(name==='blade'||name==='reach')sfx('hydraulic');else if(name==='flag'||name==='unflag'||name==='upright')sfx('click');else if(name==='drop'&&total(v.load)>.1)sfx('dump');
- else if(name==='tip'&&total(v.load)>.1){sfx('hydraulic');sfx('dump');}else if(name==='gravel'&&Math.hypot(v.x-QUARRY.x,v.z-QUARRY.z)<=QUARRY.r+2)sfx('dump');
+ else if(name==='tip'&&total(v.load)>.1){sfx('hydraulic');sfx('dump');}else if(name==='dynamite')sfx('click');else if(name==='gravel'&&Math.hypot(v.x-QUARRY.x,v.z-QUARRY.z)<=QUARRY.r+2)sfx('dump');
  else if(name==='bucket'){const [x,z]=bucketPos(v);chunks(x,height(x,z)+(total(v.load)>.1?2:.4),z,total(v.load)>.1?loadCol(v.load):[.66,.41,.22],26);sfx(v.rock?'rock':total(v.load)>.1?'dump':rocks.some(r=>Math.hypot(r.x-x,r.z-z)<1.8)?'rock':'dig');}
  if(name==='blade'){blade=!blade;buildButtons();}
  if(name==='drop'){const x=v.x+Math.sin(v.a)*3,z=v.z+Math.cos(v.a)*3;if(!dump(x,z,2.2,v.load,99))say('A lâmina está vazia.');}
- if(name==='bucket'){const [x,z]=bucketPos(v);const truck=V[2];
-  if(v.rock){v.rock=null;money+=25;stats.rocks++;const rr={x,z,s:.6};rocks.push(rr);if(Math.hypot(x-DEPOT.x,z-DEPOT.z)<DEPOT.r){rocks.pop();money+=25;say('Pedra entregue no depósito! +$50');}}
-  else if(total(v.load)>.1){
-   if(Math.hypot(x-truck.x+Math.sin(truck.a)*.9,z-truck.z+Math.cos(truck.a)*.9)<3){const room=truck.cap-total(truck.load),t=total(v.load),m=Math.min(room,t);
-    for(const k of['d','g','o','c','s']){const q=(v.load[k]||0)*m/t;truck.load[k]=(truck.load[k]||0)+q;v.load[k]=(v.load[k]||0)-q;}
+ if(name==='dynamite'){if(charges.length>=8){say('Há muitas cargas ativas. Aguarde a detonação.');return;}const [x,z]=bucketPos(v);charges.push({x,z,t:2.8,r:3.6});say('Dinamite posicionada. Afaste a máquina!');}
+  if(name==='bucket'){const [x,z]=bucketPos(v);const truck=V[2];
+  if(v.rock){if(Math.hypot(v.x-CRUSHER.x,v.z-CRUSHER.z)<CRUSHER.r+3){const type=v.rock.oreType||1,qty=Math.max(.5,v.rock.s*1.8);if(crushJobs.length>=6){say('Britador ocupado. Aguarde a fila liberar.');return;}crushJobs.push({type,qty,t:2.8+qty*.25});v.rock=null;stats.rocks++;sfx('hydraulic');say(`Pedra enviada ao britador. Processamento de ${['ferro','cobre','ouro'][type-1]} iniciado.`);}else{const oreType=v.rock.oreType||1;v.rock=null;stats.rocks++;const rr={x,z,s:.6,oreType};rocks.push(rr);if(SELLERS.some(p=>Math.hypot(x-p.x,z-p.z)<p.r)){rocks.pop();money+=50;say('Pedra entregue no comprador! +$50');}else say('Pedra solta no terreno. Leve-a ao britador para processar.');}}
+  else if(Math.hypot(v.x-CRUSHER.x,v.z-CRUSHER.z)<CRUSHER.r+3&&crusherStock.some(q=>q>.05)){syncOreKinds(v.load);const room=Math.max(0,v.cap-total(v.load));let loaded=0;for(let k=0;k<3;k++){const q=Math.min(room-loaded,crusherStock[k]);if(q<=0)continue;v.load.o+=q;v.load.oreKinds??=[0,0,0];v.load.oreKinds[k]+=q;crusherStock[k]-=q;loaded+=q;}say(loaded>.05?`Minério processado carregado: ${loaded.toFixed(1)} m³.`:'Caçamba cheia.');}
+   else if(total(v.load)>.1){
+   if(Math.hypot(x-truck.x+Math.sin(truck.a)*.9,z-truck.z+Math.cos(truck.a)*.9)<3){syncOreKinds(v.load);syncOreKinds(truck.load);const room=truck.cap-total(truck.load),t=total(v.load),m=Math.min(room,t);
+    for(const k of['d','g','o','c','s']){const q=(v.load[k]||0)*m/t;truck.load[k]=(truck.load[k]||0)+q;v.load[k]=(v.load[k]||0)-q;}truck.load.oreKinds??=[0,0,0];v.load.oreKinds??=[0,0,0];for(let k=0;k<3;k++){const q=(v.load.oreKinds[k]||0)*m/t;truck.load.oreKinds[k]+=q;v.load.oreKinds[k]-=q;}
     say(m>0?`Caminhão: ${total(truck.load).toFixed(0)}/${truck.cap} m³`:'Caminhão cheio!');}
    else dump(x,z,2,v.load,99);}
   else{const ri=rocks.findIndex(r=>Math.hypot(r.x-x,r.z-z)<1.8);
@@ -175,7 +180,7 @@ function act(name){const v=V[cur];
   buildButtons();}
  if(name==='reach'){v.reach=v.reach>4?4:5.2;buildButtons();}
  if(name==='tip'){if(total(v.load)<.1){say('Caçamba vazia.');return;}
-  if(v.load.o>.5&&Math.hypot(v.x-DEPOT.x,v.z-DEPOT.z)<DEPOT.r){const q=v.load.o;stats.ore+=q;money+=Math.round(q*20);sfx('coin');v.load.o=0;say(`Minério vendido: +$${Math.round(q*20)}`);return;}
+  const buyer=SELLERS.find(p=>Math.hypot(v.x-p.x,v.z-p.z)<p.r);if(v.load.o>.5&&buyer){const q=v.load.o,k=syncOreKinds(v.load),pay=Math.round(((k[0]||0)*20+(k[1]||0)*32+(k[2]||0)*65)*buyer.mult);stats.ore+=q;money+=pay;sfx('coin');v.load.o=0;v.load.oreKinds=[0,0,0];say(`${buyer.label}: minério vendido por ${pay}`);return;}
   v.tipping=true;say('Ande devagar para espalhar uma camada.');}
  if(name==='gravel'){if(Math.hypot(v.x-QUARRY.x,v.z-QUARRY.z)>QUARRY.r+2){say('Vá até a cascalheira (área cinza).');return;}
   v.load.g+=Math.max(0,v.cap-total(v.load));say('Caminhão carregado com cascalho.');}
@@ -185,13 +190,11 @@ function act(name){const v=V[cur];
 let lap=null,best=0,clock=0;
 
 /* ---------- tela em paisagem: se o app não gira, o jogo gira sozinho ---------- */
-let wantLand=false,rot=false,SW=innerWidth,SH=innerHeight;
-try{wantLand=localStorage.getItem(KEY+'-land')==='1'}catch(e){}
-function layout(){const W=innerWidth,H_=innerHeight,a=$('app');rot=wantLand&&H_>W;SW=rot?H_:W;SH=rot?W:H_;
+let rot=false,SW=innerWidth,SH=innerHeight;
+function layout(){const W=innerWidth,H_=innerHeight,a=$('app');rot=H_>W;SW=rot?H_:W;SH=rot?W:H_;
  a.style.width=SW+'px';a.style.height=SH+'px';a.style.transform=rot?`translateX(${W}px) rotate(90deg)`:'';a.className=SW>SH?'land':'';}
 /* converte o movimento do dedo para o sistema girado */
 const vec=(dx,dy)=>rot?[dy,-dx]:[dx,dy];
-function setLand(v){wantLand=v;try{localStorage.setItem(KEY+'-land',v?'1':'0')}catch(e){}joy={x:0,y:0};$('knob').style.transform='';layout();}
 addEventListener('resize',layout);
 
 /* ---------- som ---------- */
@@ -277,9 +280,7 @@ addEventListener('keyup',e=>{const k=e.key.toLowerCase();keys[k]=false;const a=a
  cv.onwheel=e=>cam.d=clamp(cam.d*(e.deltaY>0?1.1:.9),8,60);}
 $('rainB').onclick=()=>{rain=rain?0:1;weatherT=60;say(rain?'Começou a chover.':'A chuva parou.');};
 $('helpB').onclick=()=>$('help').style.display='flex';
-$('go').onclick=()=>{audioInit();if(wantLand&&$('help').dataset.seen!=='1')setLand(false);$('help').dataset.seen='1';$('help').style.display='none';};
-$('goL').onclick=()=>{audioInit();$('help').dataset.seen='1';setLand(true);$('help').style.display='none';};
-$('landB').onclick=()=>setLand(!wantLand);
+$('go').onclick=()=>{audioInit();try{if(screen.orientation?.lock)screen.orientation.lock('landscape').catch(()=>{});}catch(e){}$('help').dataset.seen='1';$('help').style.display='none';layout();};
 $('sndB').onclick=()=>{audioInit();muted=!muted;try{localStorage.setItem(KEY+'-mute',muted?'1':'0')}catch(e){}volume();};
 layout();
 let resetArm=false;$('reset').onclick=()=>{if(!resetArm){resetArm=true;$('reset').textContent='Toque de novo para confirmar';return;}
@@ -287,11 +288,11 @@ let resetArm=false;$('reset').onclick=()=>{if(!resetArm){resetArm=true;$('reset'
 
 /* ---------- salvar ---------- */
 const enc=a=>{const u=new Uint8Array(a.buffer);let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s);};
-const dec=(s,a)=>{const b=atob(s),u=new Uint8Array(a.buffer);for(let i=0;i<u.length;i++)u[i]=b.charCodeAt(i);};
-function save(){try{localStorage.setItem(KEY,JSON.stringify({H:enc(H),G:enc(G),R:enc(R),W:enc(W),MT:enc(MT),COMP:enc(COMP),LOOSE:enc(LOOSE),trees:trees.filter(t=>!t.fall),rocks:V[1].rock?rocks.concat(V[1].rock):rocks,flags,money,stats,done,best,stumps,
+const dec=(s,a)=>{const b=atob(s),src=new Uint8Array(b.length);for(let i=0;i<src.length;i++)src[i]=b.charCodeAt(i);const dst=new Uint8Array(a.buffer);if(src.length===dst.length){dst.set(src);return;}const oldN=Math.sqrt(src.length/a.BYTES_PER_ELEMENT)|0;if(oldN*oldN*a.BYTES_PER_ELEMENT!==src.length||oldN>N)return;const old=new a.constructor(oldN*oldN);new Uint8Array(old.buffer).set(src);for(let z=0;z<oldN;z++)a.set(old.subarray(z*oldN,(z+1)*oldN),z*N);};
+function save(){try{localStorage.setItem(KEY,JSON.stringify({H:enc(H),G:enc(G),R:enc(R),W:enc(W),MT:enc(MT),COMP:enc(COMP),LOOSE:enc(LOOSE),crusherStock,crushJobs,trees:trees.filter(t=>!t.fall),rocks:V[1].rock?rocks.concat(V[1].rock):rocks,flags,money,stats,done,best,stumps,
  V:V.map(v=>({x:v.x,z:v.z,a:v.a,load:v.load}))}));}catch(e){}}
 function restore(){try{const s=JSON.parse(localStorage.getItem(KEY));if(!s)return;dec(s.H,H);dec(s.G,G);dec(s.R,R);if(s.W)dec(s.W,W);if(s.MT)dec(s.MT,MT);if(s.COMP)dec(s.COMP,COMP);if(s.LOOSE)dec(s.LOOSE,LOOSE);
- ({trees,rocks,flags,money,stats,done}=s);best=s.best||0;stumps=s.stumps||[];s.V.forEach((v,i)=>Object.assign(V[i],v));V[3].y=height(V[3].x,V[3].z);}catch(e){}}
+ ({trees,rocks,flags,money,stats,done}=s);if(Array.isArray(s.crusherStock))crusherStock=s.crusherStock.slice(0,3).map(q=>Math.max(0,Number(q)||0));if(Array.isArray(s.crushJobs))crushJobs=s.crushJobs.filter(j=>j&&j.type>=1&&j.type<=3&&j.qty>0&&j.t>0).slice(0,6);best=s.best||0;stumps=s.stumps||[];s.V.forEach((v,i)=>{Object.assign(V[i],v);if(V[i].load)syncOreKinds(V[i].load);});V[3].y=height(V[3].x,V[3].z);}catch(e){}}
 
 /* ---------- simulação ---------- */
 const GOALS=[['Derrube 10 árvores',()=>stats.trees,10,200],['Recolha 3 pedras',()=>stats.rocks,3,200],
@@ -304,32 +305,81 @@ function gap(i,x,z,a,j){const o=V[j];let best=1e9;
  return best-BODY[i][1]-BODY[j][1];}
 /* comportamento de cada máquina: aceleração, freio, atrito de rolagem, peso, rampa e suspensão */
 const DYN=[
- {tracked:1,turn:1.15,turnAcc:3,acc:2.6,brake:7,roll:5.5,mass:.5,climb:.7,grav:.25,hold:.9,lat:12,len:1.8,k:80,c:13},
- {tracked:1,turn:.95,turnAcc:2.4,acc:1.8,brake:6,roll:4.5,mass:.3,climb:.9,grav:.25,hold:.9,lat:12,len:1.6,k:70,c:12},
- {base:3.6,lock:.6,fade:.03,latMax:11,acc:2.6,brake:10,roll:3.2,mass:.8,climb:.8,grav:.35,hold:.2,lat:6,len:2.4,k:55,c:9},
- {base:1.45,lock:.6,fade:.12,latMax:22,acc:8,brake:15,roll:7,mass:0,climb:.6,grav:.6,hold:.18,lat:11,len:.7},
- {base:2.7,lock:.5,fade:.02,latMax:8,acc:1.5,brake:4.5,roll:3,mass:0,climb:1.0,grav:.22,hold:.3,lat:9,len:1.4,k:110,c:18}];
+ {tracked:1,turn:1.15,turnAcc:3,acc:2.6,brake:7,roll:5.5,mass:.5,climb:.7,grav:.25,hold:.9,lat:12,len:1.8,width:1.05,k:80,c:13},
+ {tracked:1,turn:.95,turnAcc:2.4,acc:1.8,brake:6,roll:4.5,mass:.3,climb:.9,grav:.25,hold:.9,lat:12,len:1.6,width:1.05,k:70,c:12},
+ {base:3.6,lock:.6,fade:.03,latMax:11,acc:2.6,brake:10,roll:3.2,mass:.8,climb:.8,grav:.35,hold:.2,lat:6,len:2.4,width:1.1,k:55,c:9},
+ {base:1.45,lock:.6,fade:.12,latMax:22,acc:8,brake:15,roll:7,mass:0,climb:.6,grav:.6,hold:.18,lat:11,len:.7,width:.42},
+ {base:2.7,lock:.5,fade:.02,latMax:8,acc:1.5,brake:4.5,roll:3,mass:0,climb:1.0,grav:.22,hold:.3,lat:9,len:1.4,width:1.15,k:110,c:18}];
 const approach=(v,t,step)=>v<t?Math.min(t,v+step):Math.max(t,v-step);
-function ground(v,len){const s=Math.sin(v.a),c=Math.cos(v.a);
- const f=height(v.x+s*len,v.z+c*len),b=height(v.x-s*len,v.z-c*len),r=height(v.x+c,v.z-s),l=height(v.x-c,v.z+s);
- return[(f+b+2*height(v.x,v.z))/4,Math.atan(clamp((f-b)/(2*len),-.7,.7)),Math.atan(clamp((r-l)/2,-.5,.5))];}
+/* mede os quatro cantos da área de apoio: a carroceria acompanha tanto a
+   inclinação longitudinal quanto a transversal, em vez de depender de um
+   único ponto em cada lado. */
+function ground(v,len,width=1){const s=Math.sin(v.a),c=Math.cos(v.a),cx=Math.cos(v.a),cz=-Math.sin(v.a);
+ const h=(f,l)=>height(v.x+s*f+cx*l,v.z+c*f+cz*l);
+ const fl=h(len,width),fr=h(len,-width),bl=h(-len,width),br=h(-len,-width);
+ const front=(fl+fr)*.5,back=(bl+br)*.5,right=(fl+bl)*.5,left=(fr+br)*.5;
+ return[(fl+fr+bl+br)*.25,Math.atan(clamp((front-back)/(2*len),-.7,.7)),Math.atan(clamp((right-left)/(2*width),-.5,.5))];}
+/* aderência média nos pontos reais de apoio: uma roda na lama não deve
+   receber a mesma tração que outra apoiada em solo firme. */
+function contactGrip(m,n){const P=DYN[n],sn=Math.sin(m.a),cs=Math.cos(m.a),px=Math.cos(m.a),pz=-Math.sin(m.a);
+ /* cinco apoios principais e quatro cantos: a tração considera a área
+    inteira das esteiras/rodas, inclusive quando só uma extremidade está atolada. */
+ const w=P.width||1,L=P.len;
+ const pts=[[0,0,1],[L*.72,0,1],[-L*.72,0,1],[0,w*.78,1],[0,-w*.78,1],
+  [L*.62,w*.62,.65],[L*.62,-w*.62,.65],[-L*.62,w*.62,.65],[-L*.62,-w*.62,.65]];
+ const load=m.cap?clamp(total(m.load)/m.cap,0,1):0;let totalGrip=0,totalWeight=0,minGrip=1;
+ for(const [f,l,weight] of pts){const x=m.x+sn*f+px*l,z=m.z+cs*f+pz*l,ix=I(Math.round(x),Math.round(z));
+  const waterDepth=sample(W,x,z),mud=clamp(waterDepth*2.5+(wet-.1)*.55,0,1),mat=matAt(ix);
+  const soft=1-sample(COMP,x,z)*.5,loadFactor=1+load*.3;
+  const loss=((mat===SAND?.14:mat===CLAY?wet*.3:0)*(n===0?.4:1)
+   +sample(PUD,x,z)*(n===0?.15:.4)+sample(LOOSE,x,z)*(n===0?.05:.15)
+   +mud*soft*(n===0?.2:n===3?.65:n===4?.35:.5))*loadFactor;
+  const pointGrip=clamp(1-loss,.12,1);totalGrip+=pointGrip*weight;totalWeight+=weight;minGrip=Math.min(minGrip,pointGrip);
+ }
+ /* o pior apoio limita o conjunto, sem deixar que um único canto anule os demais */
+ const average=totalGrip/totalWeight;
+ return clamp(average*.72+minGrip*.28,.18,1);
+}
 /* molas: o corpo balança, empina ao arrancar, mergulha ao frear e inclina na curva */
-function suspend(m,n,dt,acc,yaw){const P=DYN[n],g=ground(m,P.len);
- const t=[g[0],g[1]+clamp(acc*.012,-.09,.09),g[2]+clamp(yaw*m.v*.009,-.1,.1)];
- if(!m.sus)m.sus={p:g.slice(),v:[0,0,0]};const q=m.sus;
- for(let i=0;i<3;i++){q.v[i]+=((t[i]-q.p[i])*P.k-q.v[i]*P.c)*dt;q.p[i]+=q.v[i]*dt;}
- if(q.p[0]<g[0]-.18){q.p[0]=g[0]-.18;q.v[0]=Math.max(0,q.v[0]);}}
+function suspend(m,n,dt,acc,yaw){const P=DYN[n],g=ground(m,P.len,P.width||1);
+ const load=m.cap?clamp(total(m.load)/m.cap,0,1):0;
+ /* carga comprime a suspensão de forma progressiva; caminhão carregado
+    assenta mais que máquinas de esteira, sem alterar a altura do terreno. */
+ const sag=load*(n===2?.09:.055);
+ const t=[g[0]-sag,g[1]+clamp(acc*.012,-.09,.09),g[2]+clamp(yaw*m.v*.009,-.1,.1)];
+ if(!m.sus)m.sus={p:g.slice(),v:[0,0,0],lastGround:g.slice()};const q=m.sus;
+ /* impactos curtos ao encontrar degraus de terreno: a velocidade da carroceria
+    recebe um impulso limitado, proporcional à mudança real sob os apoios. */
+ const prev=q.lastGround||g,dh=g[0]-prev[0],dp=g[1]-prev[1],dr=g[2]-prev[2];
+ if(Math.abs(dh)>.035)q.v[0]+=clamp(dh*2.2,-1.1,1.1);
+ if(Math.abs(dp)>.025)q.v[1]+=clamp(dp*1.8,-.55,.55);
+ if(Math.abs(dr)>.025)q.v[2]+=clamp(dr*1.8,-.55,.55);
+ q.lastGround=g.slice();
+ /* subpassos evitam que quedas bruscas de FPS no celular façam a suspensão
+    atravessar o terreno ou oscilar demais; a mola continua usando tempo real. */
+ const steps=Math.max(1,Math.min(12,Math.ceil(dt*60))),h=dt/steps;
+ for(let step=0;step<steps;step++){
+  for(let i=0;i<3;i++){
+   q.v[i]+=((t[i]-q.p[i])*P.k-q.v[i]*P.c)*h;
+   q.p[i]+=q.v[i]*h;
+  }
+  /* curso vertical limitado: evita que a carroceria atravesse o solo ou
+     fique suspensa no ar quando um canto encontra uma queda brusca. */
+  if(q.p[0]<g[0]-.18){q.p[0]=g[0]-.18;q.v[0]=Math.max(0,q.v[0]);}
+  else if(q.p[0]>g[0]+.32){q.p[0]=g[0]+.32;q.v[0]=Math.min(0,q.v[0]);}
+ }
+}
 function update(dt){
- clock+=dt;weatherT-=dt;if(weatherT<0){rain=rain?0:1;weatherT=rain?35:100;say(rain?'Vem chuva!':'O tempo abriu.');}
+ clock+=dt;for(let i=crushJobs.length-1;i>=0;i--){const job=crushJobs[i];job.t-=dt;if(job.t<=0){crusherStock[job.type-1]+=job.qty;crushJobs.splice(i,1);sfx('coin');say(`Britagem concluída: ${['ferro','cobre','ouro'][job.type-1]} pronto para carregar.`);}}for(let i=charges.length-1;i>=0;i--){charges[i].t-=dt;if(charges[i].t<=0){const c=charges.splice(i,1)[0];detonate(c);}}weatherT-=dt;if(weatherT<0){rain=rain?0:1;weatherT=rain?35:100;say(rain?'Vem chuva!':'O tempo abriu.');}
  wet=clamp(wet+(rain?dt/18:-dt/70),.1,1);
  const v=V[cur];
  const fwd=thr=clamp(-joy.y+((keys.w||keys.arrowup)?1:0)-((keys.s||keys.arrowdown)?1:0),-1,1);
  const steer=clamp(-joy.x+((keys.a||keys.arrowleft)?1:0)-((keys.d||keys.arrowright)?1:0),-1,1);
  for(let n=0;n<V.length;n++){const m=V[n],f=n===cur?fwd:0,s=n===cur?steer:0;
-  const gr=sample(G,m.x,m.z),mud=wet*(1-gr),sx=Math.sin(m.a),cz=Math.cos(m.a);
+  const sx=Math.sin(m.a),cz=Math.cos(m.a);
   const slope=(height(m.x+sx,m.z+cz)-height(m.x-sx,m.z-cz))/2;
   const air=n===3&&m.y>height(m.x,m.z)+.15;
-  const here=matAt(I(Math.round(m.x),Math.round(m.z))),k=1-(here===SAND?.14:here===CLAY?wet*.3:0)*(n===0?.4:1)-sample(PUD,m.x,m.z)*(n===0?.15:.4)-sample(LOOSE,m.x,m.z)*(n===0?.05:.15)-mud*(1-sample(COMP,m.x,m.z)*.5)*(n===0?.2:n===3?.65:n===4?.35:.5);if(n===cur)grip=k;
+  const k=contactGrip(m,n);if(n===cur)grip=k;
   const P=DYN[n],load=m.cap?total(m.load)/m.cap:0,heavy=1+load*P.mass,oa=m.a,ox=m.x,oz=m.z;
   const u0=m.v,side0=m.side||0;
   /* velocidade no mundo, para a inércia sobreviver à curva */
@@ -363,28 +413,46 @@ function update(dt){
   for(let j=0;j<V.length;j++){if(j===n)continue;const g=gap(n,m.x,m.z,m.a,j);
    if(g<0&&g<gap(n,ox,oz,oa,j)-1e-4){m.x=ox;m.z=oz;m.a=oa;if(n===cur)cam.yaw-=da;m.v*=-.15;m.side=0;m.w=0;break;}}
   /* bate e desliza: tira só a velocidade que ia contra o obstáculo */
-  const bump=(cx,cz2,rad)=>{const dx=m.x-cx,dz=m.z-cz2,d=Math.hypot(dx,dz)||.01;if(d>=rad)return;
-   const nx=dx/d,nz2=dz/d,fx=Math.sin(m.a),fz=Math.cos(m.a);let wx=fx*m.v+fz*m.side,wz=fz*m.v-fx*m.side;const into=wx*nx+wz*nz2;
+  const bump=(cx,cz2,rad)=>{const dx=m.x-cx,dz=m.z-cz2,d=Math.hypot(dx,dz);if(d>=rad)return;
+   /* distância zero precisa de uma normal definida pela orientação da máquina;
+      caso contrário a correção de posição seria nula e o obstáculo prenderia o veículo. */
+   const nx=d>.001?dx/d:Math.cos(m.a),nz2=d>.001?dz/d:-Math.sin(m.a),fx=Math.sin(m.a),fz=Math.cos(m.a);let wx=fx*m.v+fz*m.side,wz=fz*m.v-fx*m.side;const into=wx*nx+wz*nz2;
    m.x+=nx*(rad-d);m.z+=nz2*(rad-d);
    if(into<-2.2)sfx('thud');
    if(into<0){wx-=nx*into*1.15;wz-=nz2*into*1.15;m.v=wx*fx+wz*fz;m.side=wx*fz-wz*fx;}};
   for(const t of trees){if(t.fall||Math.hypot(t.x-m.x,t.z-m.z)>=m.r+.4)continue;
    if(n===0&&Math.abs(m.v)>.5){knockTree(t,m.a);m.v*=.7;}else bump(t.x,t.z,m.r+.4);}
   for(const p of PROPS)if(p[5])bump(p[1],p[2],m.r+p[5]*.8);
-  for(const r of rocks){const dx=r.x-m.x,dz=r.z-m.z,d=Math.hypot(dx,dz)||.01;if(d<m.r+r.s){
-    if(n===0){r.x=clamp(r.x+dx/d*(m.r+r.s-d),2,SIZE-3);r.z=clamp(r.z+dz/d*(m.r+r.s-d),2,SIZE-3);m.v*=1-dt*r.s*2;}else bump(r.x,r.z,m.r+r.s);}}
+  for(const r of rocks){const dx=r.x-m.x,dz=r.z-m.z,d=Math.hypot(dx,dz);if(d<m.r+r.s){
+    if(n===0||n===1){
+     /* quando os centros coincidem, usa a lateral da máquina como normal
+        de saída; evita divisão por zero e pedras presas dentro da esteira. */
+     const nx=d>.001?dx/d:Math.cos(m.a),nz=d>.001?dz/d:-Math.sin(m.a);
+     const overlap=m.r+r.s-d,resistance=n===0?2:r.s*.55+.9;
+     /* separa a pedra completamente do volume da esteira; a perda de
+        velocidade usa amortecimento exponencial, estável em qualquer FPS. */
+     r.x=clamp(r.x+nx*overlap,2,SIZE-3);r.z=clamp(r.z+nz*overlap,2,SIZE-3);
+     m.v*=Math.exp(-resistance*(1+load*.35)*dt);
+    }else bump(r.x,r.z,m.r+r.s);}}
   if(n!==3)suspend(m,n,dt,(m.v-u0)/Math.max(dt,.001),da/Math.max(dt,.001));
   if(n===3){const g=height(m.x,m.z),climb=(g-m.y)/Math.max(dt,.001);
    if(m.y<=g+.02){m.vy=clamp(climb,-6,9);m.y=g;}else{m.vy-=18*dt;m.y=Math.max(g,m.y+m.vy*dt);}}
-  /* o peso das máquinas compacta a terra solta */
-  if(Math.hypot(m.x-ox,m.z-oz)>.001&&n!==3){const px=Math.cos(m.a),pz=-Math.sin(m.a);
-   for(const side of[-1,1]){const x=Math.round(m.x+px*side),z=Math.round(m.z+pz*side),i=I(x,z);
-    if(LOOSE[i]>0){const q=Math.min(LOOSE[i],Math.hypot(m.x-ox,m.z-oz)*.5);LOOSE[i]-=q;H[i]-=q*.08;COMP[i]=Math.min(1,COMP[i]+q*.5);dirtyT=true;}}}
+  /* o peso é distribuído por toda a área de contato, não apenas sob as laterais */
+  if(Math.hypot(m.x-ox,m.z-oz)>.001&&n!==3){const px=Math.cos(m.a),pz=-Math.sin(m.a),fx=Math.sin(m.a),fz=Math.cos(m.a),travel=Math.hypot(m.x-ox,m.z-oz),pressure=.22+load*.32;
+   /* compactação distribuída em nove apoios, alinhados à área real de contato.
+      Os cantos recebem peso menor para não multiplicar artificialmente a pressão. */
+   const w=P.width||1,L=P.len,footprint=[[0,0,1],[L*.68,0,1],[-L*.68,0,1],[0,w*.72,1],[0,-w*.72,1],
+    [L*.58,w*.58,.65],[L*.58,-w*.58,.65],[-L*.58,w*.58,.65],[-L*.58,-w*.58,.65]];
+   const weightSum=7.6;
+   for(const [forward,lateral,weight] of footprint){const x=Math.round(m.x+fx*forward+px*lateral),z=Math.round(m.z+fz*forward+pz*lateral);if(x<1||z<1||x>N-2||z>N-2)continue;const i=I(x,z);
+    if(LOOSE[i]>0){const q=Math.min(LOOSE[i],travel*pressure*weight*5/weightSum);LOOSE[i]-=q;H[i]-=q*.08;COMP[i]=Math.min(1,COMP[i]+q*.5);dirtyT=true;}}}
   /* sulcos na lama */
-  const moved=Math.hypot(m.x-ox,m.z-oz);m.odo=(m.odo||0)+(moved*Math.sign(m.v)||0);
-  if(moved>.001&&wet>.35&&!air&&n!==4&&!(n===0&&blade)){const px=Math.cos(m.a),pz=-Math.sin(m.a),w=n===3?0:.9;
-   for(const side of(w?[-w,w]:[0])){const x=Math.round(m.x+px*side),z=Math.round(m.z+pz*side),i=I(x,z);
-    const a=Math.min(moved*.018*(wet-.35)*(1-G[i])*(1-COMP[i])*(n===3?.4:1),.45-R[i]);if(a>0){H[i]-=a;R[i]+=a;dirtyT=true;}}}
+  const moved=Math.hypot(m.x-ox,m.z-oz),slipTarget=f?clamp(Math.abs(f)*(.62-k)*2.6+(Math.abs(f)>.2&&Math.abs(m.v)<.7?.16:0),0,1):0;m.slip=approach(m.slip||0,slipTarget,dt*(slipTarget>(m.slip||0)?3.8:1.7));m.odo=(m.odo||0)+(moved*Math.sign(m.v)||0)+Math.sign(f)*m.slip*dt*(n===0||n===1?1.15:1.8);m.mudT=Math.max(0,(m.mudT||0)-dt);if(n===cur&&wet>.42&&m.slip>.22&&m.mudT<=0&&Math.abs(f)>.25){const side=Math.sin(m.a),front=Math.cos(m.a),rear=n===2?-.8:-.35;for(const sg of[-1,1])puff(m.x+side*rear+Math.cos(m.a)*sg*.75,height(m.x,m.z)+.22,m.z+front*rear-Math.sin(m.a)*sg*.75,.35+m.slip*.55,.16+m.slip*.18,.35,[.34,.22,.13]);m.mudT=.12;}
+  /* rodas e esteiras revolvem o solo mesmo quando patinam quase sem avançar */
+  const rutMotion=moved+(m.slip||0)*dt*(n===0||n===1?.8:n===2?.55:.35);
+  if(rutMotion>.001&&!air&&n!==4&&!(n===0&&blade)){const px=Math.cos(m.a),pz=-Math.sin(m.a),axles=n===0||n===1?[-1.15,-.4,.4,1.15]:n===2?[-1.05,1.05]:n===3?[-.55,.55]:[0],sides=n===3?[0]:n===0||n===1?[-.98,.98]:[-.9,.9];
+   for(const axle of axles)for(const side of sides){const x=Math.round(m.x+Math.sin(m.a)*axle+px*side),z=Math.round(m.z+Math.cos(m.a)*axle+pz*side);if(x<1||z<1||x>N-2)continue;const i=I(x,z),soft=clamp(.12+wet*.88+LOOSE[i]*.35,0,1),pressure=1+load*.65;
+    const a=Math.min(rutMotion*.035*soft*pressure*(1-G[i])*(1-COMP[i])*(n===3?.4:1),.45-R[i]);if(a>0){H[i]-=a;R[i]+=a;COMP[i]=Math.min(1,COMP[i]+a*.2);dirtyT=true;}}}
   if(n===4&&moved>.001)for(const end of[-1.34,1.34]){ /* cada tambor alisa uma faixa */
    const cx=m.x+Math.sin(m.a)*end,cz=m.z+Math.cos(m.a)*end,px=Math.cos(m.a),pz=-Math.sin(m.a),ids=[];
    for(let q=-1;q<=1;q+=.5){const x=Math.round(cx+px*q),z=Math.round(cz+pz*q);if(x>0&&z>0&&x<N-1&&z<N-1)ids.push(I(x,z));}
@@ -392,11 +460,21 @@ function update(dt){
    for(const i of ids){H[i]+=(mean-H[i])*Math.min(1,moved*.9);R[i]=0;COMP[i]=Math.min(1,COMP[i]+moved*.5);}
    touchArea(cx,cz,2);}
   if(n===0&&blade&&moved>.001&&m.v>0){
-   const bx=m.x+Math.sin(m.a)*2.3,bz=m.z+Math.cos(m.a)*2.3,level=Math.max(height(m.x,m.z),height(m.x-Math.sin(m.a)*1.4,m.z-Math.cos(m.a)*1.4))-.08,px=Math.cos(m.a),pz=-Math.sin(m.a);
-   for(let s2=-2;s2<=2;s2++){const x=Math.round(bx+px*s2*.75),z=Math.round(bz+pz*s2*.75);if(x<1||z<1||x>N-2||z>N-2)continue;const i=I(x,z),d=H[i]-Math.max(level,BASE[i]-.55);
-    if(d>.02){const a=Math.min(d,dt*5,m.cap-total(m.load));if(a>0){H[i]-=a;put_(m.load,i,a*(1-G[i]*.6));m.load.g+=a*G[i]*.6;R[i]=0;touchArea(x,z,1);}
-      else{const fx=Math.round(x+Math.sin(m.a)*1.5),fz=Math.round(z+Math.cos(m.a)*1.5);if(fx>0&&fz>0&&fx<N-1&&fz<N-1){const q=Math.min(d,dt*4);H[i]-=q;H[I(fx,fz)]+=q;touchArea(x,z,2);}}}
-    else if(d<-.02&&total(m.load)>0){const a=Math.min(-d,dt*4,total(m.load));dump(x,z,.6,m.load,a);}}}
+   const bx=m.x+Math.sin(m.a)*2.3,bz=m.z+Math.cos(m.a)*2.3,level=Math.max(height(m.x,m.z),height(m.x-Math.sin(m.a)*1.4,m.z-Math.cos(m.a)*1.4))-.08,px=Math.cos(m.a),pz=-Math.sin(m.a),fx=Math.sin(m.a),fz=Math.cos(m.a);
+   for(let s2=-2;s2<=2;s2++){
+    const x=Math.round(bx+px*s2*.75),z=Math.round(bz+pz*s2*.75);if(x<1||z<1||x>N-2||z>N-2)continue;
+    const i=I(x,z),d=H[i]-Math.max(level,BASE[i]-.55);
+    if(d>.02){
+     const scoop=Math.min(d,dt*5,Math.max(0,m.cap-total(m.load)));
+     if(scoop>0){const gravel=G[i];H[i]-=scoop;put_(m.load,i,scoop*(1-gravel*.6));m.load.g+=scoop*gravel*.6;G[i]=Math.max(0,G[i]-scoop*1.5);R[i]=0;COMP[i]=0;touchArea(x,z,1);}
+     const push=Math.min(Math.max(0,d-scoop),dt*4);
+     if(push>0){
+      const targets=[-1,0,1].map(side=>[Math.round(x+fx*1.35+px*side*.8),Math.round(z+fz*1.35+pz*side*.8)]).filter(([tx,tz])=>tx>0&&tz>0&&tx<N-1&&tz<N-1);
+      if(targets.length){H[i]-=push;for(const [tx,tz] of targets){const j=I(tx,tz),share=push/targets.length;H[j]+=share;G[j]=Math.max(G[j],G[i]*.75);LOOSE[j]=Math.min(1,LOOSE[j]+share*.7);MT[j]=MT[i];COMP[j]=0;}LOOSE[i]=Math.min(1,LOOSE[i]+push*.35);touchArea(x,z,2);}
+     }
+    }else if(d<-.02&&total(m.load)>0){const amount=Math.min(-d,dt*4,total(m.load));dump(x,z,.6,m.load,amount);}
+   }
+  }
   if(n===0){const full=total(m.load)>=m.cap-.3;
    if(full&&blade&&moved>.001&&m.v>0){ /* o excesso escorre pelas pontas e forma leiras */
     if(!m.warned){say('Lâmina cheia! Toque em "Soltar terra" ou a sobra vai para os lados.',4);m.warned=true;}
@@ -444,7 +522,8 @@ function hud(){const v=V[cur],g=GOALS.findIndex((_,i)=>!done.includes(i));
  let s=`<b>$${money}</b> · ${rain?'chovendo':wet>.4?'lama':'tempo seco'} · aderência ${Math.round(grip*100)}%<br>`;
  s+=g<0?'Todas as metas cumpridas. A terra é sua!':`Meta: ${GOALS[g][0]} (${Math.min(GOALS[g][2],Math.floor(GOALS[g][1]()))}/${GOALS[g][2]})`;
  if(cur===4)s+='<br>Passe o rolo para alisar e firmar o chão';
- else if(cur<3){s+=`<br>Carga: ${total(v.load).toFixed(0)}/${v.cap} m³`;if(v.load.o>.5)s+=` (minério ${v.load.o.toFixed(0)})`;}
+  if(cur===1&&Math.hypot(v.x-CRUSHER.x,v.z-CRUSHER.z)<CRUSHER.r+5)s+=`<br>Britador: ${crushJobs.length} em processamento · estoque ${crusherStock.map((q,i)=>`${['Fe','Cu','Au'][i]} ${q.toFixed(1)}`).join(' / ')}`;
+ else if(cur<3){s+=`<br>Carga: ${total(v.load).toFixed(0)}/${v.cap} m³`;if(v.load.o>.5){const k=v.load.oreKinds||[v.load.o,0,0];s+=` (ferro ${(k[0]||0).toFixed(1)} · cobre ${(k[1]||0).toFixed(1)} · ouro ${(k[2]||0).toFixed(1)})`;}}
  else s+=`<br>${lap?'Volta: '+(clock-lap.t).toFixed(1)+' s':'Bandeiras: '+flags.length}${best?' · recorde '+best.toFixed(1)+' s':''}`;
  $('info').innerHTML=s;}
 
@@ -600,9 +679,26 @@ function buildModels(){
  boom:make(o=>{prism(o,[[0,-.16],[.42,.14],[1,-.09],[1,.09],[.45,.48],[0,.18]],0,.5,YEL);for(const z of[0,1])cyl(o,0,0,z,.13,.46,0,STEEL,METALM,14);}),
  stick:make(o=>{prism(o,[[-.08,-.1],[0,-.18],[1,-.08],[1,.08],[0,.19],[-.08,.12]],0,.4,YEL);for(const z of[0,1])cyl(o,0,0,z,.09,.4,0,STEEL,METALM,12);}),
  bucket:make(o=>{
-  prism(o,[[-.35,.12],[-.45,-.3],[-.25,-.65],[.15,-.78],[.55,-.62],[.55,-.52],[.15,-.66],[-.2,-.55],[-.34,-.28],[-.26,.08]],0,1.5,YEL,PAINT);
-  for(const s of[-1,1])prism(o,[[-.4,.1],[-.45,-.3],[-.25,-.65],[.15,-.78],[.55,-.6],[.1,.05]],s*.78,.09,YEL2);
-  for(let i=-2;i<=2;i++)prism(o,[[.5,-.64],[.86,-.55],[.52,-.54]],i*.32,.12,CHROME,METALM);}),
+  /* concha curva com dorso alto, fundo reforçado e boca aberta */
+  prism(o,[[-.43,.18],[-.49,-.12],[-.43,-.39],[-.24,-.64],[.12,-.79],[.48,-.70],[.72,-.54],[.66,-.43],[.43,-.57],[.12,-.65],[-.16,-.49],[-.34,-.22],[-.31,.12]],0,1.48,YEL,PAINT);
+  /* laterais de aço mais espessas, com perfil de concha e recorte frontal */
+  for(const side of[-1,1]){
+   prism(o,[[-.48,.19],[-.52,-.13],[-.45,-.43],[-.23,-.69],[.15,-.83],[.55,-.72],[.77,-.51],[.65,-.34],[.39,-.55],[.08,-.62],[-.22,-.43],[-.39,-.13]],side*.77,.13,YEL2,PAINT);
+   cyl(o,side*.84,-.02,-.35,.105,.12,0,STEEL,METALM,16);
+   cyl(o,side*.84,-.02,-.35,.055,.14,0,CHROME,METALM,14);
+  }
+  /* lâmina de desgaste e dentes individuais na borda de ataque */
+  prism(o,[[.57,-.70],[.79,-.57],[.76,-.48],[.52,-.61]],0,1.42,DARK,METALM);
+  for(let i=-2;i<=2;i++){
+   const x=i*.255;
+   prism(o,[[.70,-.62],[.96,-.52],[.79,-.47]],x,.15,CHROME,METALM);
+   cyl(o,x,-.54,.48,.035,.12,0,DARK,METALM,10);
+  }
+  /* nervuras externas e reforços soldados no dorso */
+  for(const side of[-1,1]){
+   prism(o,[[-.34,.02],[-.39,-.23],[-.22,-.48],[-.08,-.57],[.02,-.49],[-.15,-.30]],side*.855,.045,YEL,PAINT);
+  }
+ }),
  rollerBody:make(o=>{
   rbox(o,0,1.45,0,1.7,.5,1.7,YEL,PAINT,.18);rbox(o,0,1.15,0,1.4,.4,1.2,DARK,PAINT,.1);
   for(const e of[-1,1]){rbox(o,0,1.68,e*1.34,2.5,.22,.55,YEL,PAINT,.09);for(const k of[-1,1]){rbox(o,k*1.19,1.18,e*1.34,.14,1.0,.42,YEL2,PAINT,.06);cyl(o,k*1.27,.75,e*1.34,.17,.08,0,CHROME,METALM,12);}
@@ -958,6 +1054,102 @@ function buildModels(){
   rbox(o,0,1.42,.1,.46,.1,.76,DARK,RUBBER,.08);blob(o,0,1.43,1.02,.17,.15,.12,LAMP,GLOW,0,32,true);
   cyl(o,.27,.83,-.62,.085,.72,2,CHROME,METALM,12);rbox(o,0,1.62,-.48,.42,.12,.7,DARK,RUBBER,.06);
  });
+ /* Acabamento mecânico unificado para toda a frota jogável */
+ addParts('dozer',o=>{
+  /* grade frontal profunda e conjunto de arrefecimento */
+  ellipsoid(o,0,1.43,1.36,.57,.25,.16,DARK,METALM,28,16);
+  for(let i=0;i<11;i++)rbox(o,-.46+i*.092,1.43,1.515,.025,.22,.025,CHROME,METALM,.008);
+  /* proteções de esteira e roletes externos legíveis */
+  for(const side of[-1,1]){
+   ellipsoid(o,side*1.08,.76,-.05,.18,.2,1.18,YEL2,PAINT,24,14);
+   for(let i=0;i<6;i++){
+    const z=-1.02+i*.38;
+    cyl(o,side*1.17,.58,z,.22,.12,0,DARK,METALM,18);
+    cyl(o,side*1.24,.58,z,.105,.14,0,STEEL,METALM,14);
+   }
+   for(let i=0;i<4;i++)rbox(o,side*.91,1.13,-1.05+i*.48,.12,.055,.25,CHROME,METALM,.02);
+  }
+  /* escape protegido e tampa de motor com linhas de separação */
+  cyl(o,.48,2.05,-.78,.105,.62,1,DARK,METALM,16);
+  cyl(o,.48,2.38,-.78,.13,.12,1,STEEL,METALM,14);
+  for(let i=0;i<5;i++)rbox(o,-.38+i*.19,1.72,-1.25,.12,.025,.045,DARK,METALM,.008);
+  /* reforços triangulares da lâmina */
+  for(const side of[-1,1]){
+   prism(o,[[1.15,.82],[1.58,.82],[1.45,1.28],[1.2,1.35]],side*.82,.12,YEL2,PAINT);
+   cyl(o,side*.9,1.02,1.05,.075,.16,0,CHROME,METALM,12);
+  }
+ });
+ addParts('truck',o=>{
+  /* para-brisa com moldura, teto e pala solar */
+  prism(o,[[1.82,2.68],[2.18,2.88],[2.57,2.67],[2.49,2.61],[2.02,2.61]],0,2.08,YEL2,PAINT);
+  for(const side of[-1,1]){
+   cyl(o,side*1.02,2.18,2.12,.045,.88,1,DARK,METALM,12);
+   cyl(o,side*1.02,2.18,2.12,.018,.82,1,CHROME,METALM,10);
+   /* degraus de acesso, tanque e paralamas */
+   rbox(o,side*1.17,.74,1.15,.42,.12,.68,DARK,METALM,.045);
+   rbox(o,side*1.18,.88,1.15,.34,.07,.55,CHROME,METALM,.025);
+   ellipsoid(o,side*1.13,.93,-.72,.36,.32,.78,DARK,METALM,24,14);
+   rbox(o,side*1.15,1.04,-.72,.44,.1,.82,STEEL,METALM,.04);
+   for(let i=0;i<4;i++)cyl(o,side*1.28,.92,-1.55+i*.42,.035,.08,0,CHROME,METALM,8);
+   /* espelhos com braços metálicos */
+   cyl(o,side*1.34,2.12,1.9,.025,.52,1,CHROME,METALM,8);
+   rbox(o,side*1.36,2.37,1.9,.12,.25,.36,DARK,METALM,.035);
+   rbox(o,side*1.36,2.37,1.71,.08,.18,.025,GLASS,GLASSM,.01);
+  }
+  /* travessas estruturais e dobradiças da caçamba */
+  for(let z=-1.8;z<1.7;z+=.42)rbox(o,0,.93,z,1.86,.07,.09,STEEL,METALM,.018);
+  for(const side of[-1,1])for(let i=0;i<5;i++){
+   rbox(o,side*1.17,1.34,-.05+i*.48,.06,.62,.09,YEL2,PAINT,.018);
+  }
+  rbox(o,0,.48,-.18,1.18,.14,.22,DARK,METALM,.035);
+ });
+ addParts('bed',o=>{
+  /* reforços longitudinais e dobradiças da tampa traseira */
+  for(const side of[-1,1]){
+   rbox(o,side*1.04,.36,1.62,.08,.08,3.0,STEEL,METALM,.02);
+   for(let i=0;i<7;i++)rbox(o,side*1.19,.86,.22+i*.46,.045,.12,.12,CHROME,METALM,.012);
+  }
+  for(const x of[-.72,0,.72])cyl(o,x,.16,-.02,.075,.16,0,DARK,METALM,12);
+  /* piso interno segmentado e reforço de borda */
+  for(let z=.2;z<3.1;z+=.38)rbox(o,0,.37,z,1.92,.035,.045,STEEL,METALM,.008);
+ });
+ addParts('rollerBody',o=>{
+  /* capô dianteiro arredondado e grelha de ventilação */
+  ellipsoid(o,0,1.54,.83,.72,.43,.62,YEL,PAINT,30,18);
+  ellipsoid(o,0,1.38,1.18,.59,.28,.18,DARK,METALM,26,16);
+  for(let i=0;i<9;i++)rbox(o,-.36+i*.09,1.39,1.285,.025,.19,.025,CHROME,METALM,.008);
+  /* guarda-lamas e suportes do tambor */
+  for(const side of[-1,1]){
+   prism(o,[[-.95,1.12],[-.55,1.12],[-.48,1.58],[-.72,1.72],[-.98,1.5]],side*.93,.12,YEL2,PAINT);
+   cyl(o,side*.96,.78,.42,.12,.24,0,STEEL,METALM,14);
+   cyl(o,side*.96,.78,.42,.065,.26,0,DARK,METALM,12);
+   rbox(o,side*.82,1.16,-.72,.14,.16,.42,CHROME,METALM,.035);
+   for(let i=0;i<3;i++)rbox(o,side*.82,1.32,-.84+i*.12,.045,.025,.06,AMBER,GLOW,.008);
+  }
+  /* plataforma, corrimãos e degraus do operador */
+  rbox(o,0,1.42,-.98,1.05,.12,.52,DARK,METALM,.04);
+  for(const side of[-1,1]){
+   cyl(o,side*.55,1.78,-.98,.025,.62,1,CHROME,METALM,8);
+   cyl(o,side*.55,2.08,-.98,.025,1.1,2,CHROME,METALM,8);
+   rbox(o,side*.57,1.47,-.92,.12,.07,.42,YEL2,PAINT,.02);
+  }
+ });
+ addParts('bike',o=>{
+  /* motor, radiador e escapamento com volumes separados */
+  ellipsoid(o,0,.78,-.12,.31,.32,.43,DARK,METALM,24,16);
+  rbox(o,0,.82,-.18,.48,.32,.48,STEEL,METALM,.08);
+  for(let i=0;i<7;i++)rbox(o,-.19+i*.063,.83,.08,.025,.24,.025,DARK,METALM,.008);
+  cyl(o,.34,.78,-.62,.085,.72,2,CHROME,METALM,12);
+  cyl(o,.34,.78,-.98,.12,.2,2,DARK,METALM,14);
+  /* protetores de mão, pedaleiras e iluminação traseira */
+  for(const side of[-1,1]){
+   cyl(o,side*.34,1.36,.83,.035,.44,2,DARK,METALM,10);
+   rbox(o,side*.34,1.37,.98,.2,.07,.1,STEEL,METALM,.025);
+   rbox(o,side*.24,.56,-.38,.16,.08,.28,CHROME,METALM,.02);
+   cyl(o,side*.18,.94,-.58,.035,.12,0,AMBER,GLOW,10);
+  }
+  blob(o,0,1.2,-.88,.13,.1,.08,RED,GLOW,0,18,true);
+ });
  MS={};for(const k in M_)MS[k]=mesh(M_[k]);
  
 }
@@ -1027,12 +1219,12 @@ function terrain(){
   const dd=BASE[i]-H[i],sp=vnoise(x/3.1,z/3.1),big=vnoise(x/13+3,z/13);
   const g=Math.min(1,G[i]),m=matAt(i);
   let c=m===SAND?[.97,.82,.45]:m===CLAY?[.78,.37,.22]:dd>.9?[.60,.36,.19]:[.72,.46,.24];
-  if(dd>1.2&&ORE[i])c=sp>.6?[1,.6,.25]:[.66,.24,.2];
+  if(dd>1.2&&ORE[i]){const ot=ORETYPE[i];c=ot===1?[.68,.25,.16]:ot===2?[.92,.48,.16]:[.96,.78,.24];}
   const grass=m===EARTH&&!MT[i]&&Math.abs(dd)<.07&&g<.1&&W[i]<.05?1:0;
   c=c.map((q,j)=>q*(1-g)+[.72,.70,.68][j]*g);
   if(W[i]>.05)c=[.45,.34,.22];
   const w=(1-wet*.3*(1-g*.7))*(1-R[i]*.6)*(1-COMP[i]*.1);
-  const dep=Math.hypot(x-DEPOT.x,z-DEPOT.z);if(dep<DEPOT.r&&dep>DEPOT.r-1.1)c=[.1,.4,.85];
+  for(const p of SELLERS){const dep=Math.hypot(x-p.x,z-p.z);if(dep<p.r&&dep>p.r-1.1)c=[.1,.4,.85];}
   const k=1+grass;TV.set([x,H[i],z,nx*k,2*k,nz*k,c[0]*w,c[1]*w,c[2]*w,GROUND+Math.min(.9,g*.9)],o);}
  gl.bindBuffer(gl.ARRAY_BUFFER,tbuf);gl.bufferData(gl.ARRAY_BUFFER,TV,gl.DYNAMIC_DRAW);dirtyT=false;grassDirty=true;}
 const WV=new Float32Array(N*N*10);let wbuf=null;
@@ -1041,7 +1233,7 @@ function waterMesh(){for(let z=0;z<N;z++)for(let x=0;x<N;x++){const i=I(x,z),d=W
  if(!wbuf)wbuf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,wbuf);gl.bufferData(gl.ARRAY_BUFFER,WV,gl.DYNAMIC_DRAW);waterDirty=false;}
 function grass(){const o=[];
  for(let z=1;z<N-1;z++)for(let x=1;x<N-1;x++){const i=I(x,z),h=Math.sin(x*91.7+z*47.3)*43758.5,r=h-Math.floor(h);
-  if(r>.1||G[i]>.1||W[i]>.03||matAt(i)!==EARTH||Math.abs(BASE[i]-H[i])>.05||Math.hypot(x-DEPOT.x,z-DEPOT.z)<DEPOT.r)continue;
+  if(r>.1||G[i]>.1||W[i]>.03||matAt(i)!==EARTH||Math.abs(BASE[i]-H[i])>.05||SELLERS.some(p=>Math.hypot(x-p.x,z-p.z)<p.r))continue;
   const px=x+r*1.6-.35,pz=z+((r*97)%1)*.8-.4,y=height(px,pz)-.03,flower=r<.008,big=vnoise(x/13+3,z/13);
   for(let k=0;k<3;k++){const a=r*40+k*2.1,dx=Math.cos(a)*.09,dz=Math.sin(a)*.09,top=[px+dx*2.4,y+.24+((r*31+k*.3)%1)*.16,pz+dz*2.4],col=flower&&k===0?[.95,.85,.3]:big>.55?[.52,.80,.22]:[.42,.73,.22];
    for(const p of[[px-dz*.6,y,pz+dx*.6],top,[px+dz*.6,y,pz-dx*.6]])vert(o,p,[0,1,0],col,LEAF);}}
@@ -1115,20 +1307,22 @@ const PROPS=[['shed',17,108,2.4,1,2],['log',40,106,.7,1,1.2],['barrel',21,96,0,1
 for(let i=0;i<6;i++)PROPS.push(['fence',52+i*2.5,106,0,1,.9]);
 for(let i=0;i<4;i++)PROPS.push(['fence',14,92+i*2.5,1.5708,1,.9]);
 let DECOR=null;
-function decor(){DECOR=[];for(let i=0;i<900;i++){const h=q=>{const v=Math.sin(i*q)*43758.5;return v-Math.floor(v);},x=3+h(12.9)*(N-6),z=3+h(78.2)*(N-6);
-  if([DEPOT,QUARRY,{x:64,z:92,r:11}].some(p=>Math.hypot(x-p.x,z-p.z)<p.r+1))continue;DECOR.push([i%3===0?'bush':'flowers',x,z,h(3.3)*6.28,.6+h(7.7)*.7]);}}
+function decor(){DECOR=[];for(let i=0;i<1450;i++){const h=q=>{const v=Math.sin(i*q)*43758.5;return v-Math.floor(v);},x=3+h(12.9)*(N-6),z=3+h(78.2)*(N-6);
+  if([...SELLERS,QUARRY,CRUSHER,{x:64,z:92,r:11}].some(p=>Math.hypot(x-p.x,z-p.z)<p.r+1))continue;DECOR.push([i%3===0?'bush':'flowers',x,z,h(3.3)*6.28,.6+h(7.7)*.7]);}}
 function extras(cx,cz){
  if(!DECOR)decor();
  for(const [name,x,z,a,k] of DECOR){if(Math.hypot(x-cx,z-cz)>48)continue;const i=I(Math.round(x),Math.round(z));if(Math.abs(BASE[i]-H[i])>.1||G[i]>.1)continue;
   put(name,chain(T(x,height(x,z)-.03,z),RY(a),S(k,k,k)),null,name==='bush'?1:0);}
  for(const [name,x,z,a,k] of PROPS)if(Math.hypot(x-cx,z-cz)<80)put(name,chain(T(x,height(x,z),z),RY(a),S(k,k,k)));
  for(const t of stumps)if(Math.hypot(t.x-cx,t.z-cz)<60)put('stump',chain(T(t.x,height(t.x,t.z)-.05,t.z),S(t.s,t.s,t.s)));
- for(let i=0;i<26;i++){const a=i/26*6.2832,d=128+((i*53)%40),w=22+((i*31)%18),hh=14+((i*17)%19);
-  put('mountain',chain(T(64+Math.cos(a)*d,2,64+Math.sin(a)*d),RY(i),S(w,hh,w)),null,-1);}
+ for(let i=0;i<26;i++){const a=i/26*6.2832,d=145+((i*53)%34),w=22+((i*31)%18),hh=14+((i*17)%19);
+  put('mountain',chain(T(N/2+Math.cos(a)*d,2,N/2+Math.sin(a)*d),RY(i),S(w,hh,w)),null,-1);}
 }
 let parts=[],partT=0;
+function weightedOreType(k){const w=[0,1,2].map(i=>Math.max(0,Number(k?.[i])||0)),sum=w[0]+w[1]+w[2];if(sum<=.001)return 1+Math.floor(rnd()*3);let pick=rnd()*sum;for(let i=0;i<3;i++){pick-=w[i];if(pick<=0)return i+1;}return 3;}
 function puff(x,y,z,vy,size,life,col){if(parts.length<160)parts.push({x,y,z,vx:(Math.random()-.5)*.6,vy,vz:(Math.random()-.5)*.6,s:size,t:life,max:life,col});}
 function chunks(x,y,z,col,n){for(let i=0;i<n&&parts.length<220;i++)parts.push({x:x+(Math.random()-.5),y:y+Math.random()*.4,z:z+(Math.random()-.5),vx:(Math.random()-.5)*2.5,vy:Math.random()*2.5,vz:(Math.random()-.5)*2.5,s:.08+Math.random()*.12,t:.9,max:.9,col,fall:1});}
+function detonate(c){const load=L(),y=height(c.x,c.z),removed=dig(c.x,c.z,c.r,1.35,load,18),k=syncOreKinds(load);for(let i=0;i<Math.min(9,4+Math.ceil(removed));i++){const a=i*2.399,d=.8+(i%4)*.55;rocks.push({x:clamp(c.x+Math.cos(a)*d,2,N-3),z:clamp(c.z+Math.sin(a)*d,2,N-3),s:.35+rnd()*.4,oreType:load.o>.2?weightedOreType(k):1+Math.floor(rnd()*3)});}chunks(c.x,y+1,c.z,[.62,.43,.29],32);for(let i=0;i<9;i++)puff(c.x+(Math.random()-.5)*2,y+.5,c.z+(Math.random()-.5)*2,1.1,.5,1.1,[.48,.39,.31]);sfx('rock');say('Detonação! A rocha foi fragmentada. Recolha os blocos e leve-os à britagem.');}
 let chunkT=0;
 function particles(dt){
  const tk=V[2];if(tk.tipping&&(chunkT-=dt)<0){chunkT=.08;const x=tk.x-Math.sin(tk.a)*3,z=tk.z-Math.cos(tk.a)*3;chunks(x,height(tk.x,tk.z)+1.3,z,loadCol(tk.load),4);}
@@ -1155,7 +1349,11 @@ function scenery(cx,cz){
  rocks.forEach(r=>{if(Math.hypot(r.x-cx,r.z-cz)>75)return;const k=Math.floor(r.s*1000);put('rock'+(k%3),chain(T(r.x,height(r.x,r.z)-r.s*.15,r.z),RY(k%6),S(r.s,r.s,r.s)));});
  flags.forEach((f,i)=>{const y=height(f.x,f.z),col=i===0?[1,1,1]:(lap&&lap.n===i)?[.2,.9,.3]:[.9,.15,.1];
   put('pole',T(f.x,y,f.z));put('flag',T(f.x+.44,y+2.45,f.z),col);});
- put('depot',chain(T(DEPOT.x-4,height(DEPOT.x-4,DEPOT.z+3),DEPOT.z+3),RY(.6)));
+ SELLERS.forEach((p,i)=>put('depot',chain(T(p.x-4,height(p.x-4,p.z+3),p.z+3),RY(i===0?.6:i===1?2.2:4.1),S(i===0?1:1.05,1,i===0?1:1.05))));
+  put('shed',chain(T(CRUSHER.x-1.7,height(CRUSHER.x-1.7,CRUSHER.z),CRUSHER.z),RY(0),S(1.15,1.15,1.15)));
+  put('conveyor',chain(T(CRUSHER.x+2.4,height(CRUSHER.x+2.4,CRUSHER.z)+.05,CRUSHER.z),RY(Math.PI/2),S(1.15,1.15,1.15)));
+  put('pile',chain(T(CRUSHER.x+4.2,height(CRUSHER.x+4.2,CRUSHER.z),CRUSHER.z+2),S(.55,.45,.55)));
+  charges.forEach(c=>put('beacon',chain(T(c.x,height(c.x,c.z)+.25,c.z),S(.8,.8,.8))));
  if(cur===1){const [x,z]=bucketPos(V[1]);for(let i=0;i<14;i++){const a=i/14*6.283,px=x+Math.cos(a)*2,pz=z+Math.sin(a)*2;put('ring',T(px,height(px,pz),pz));}}
 }
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];

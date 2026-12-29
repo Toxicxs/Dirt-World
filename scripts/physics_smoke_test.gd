@@ -12,6 +12,32 @@ func _run_physics_smoke_test() -> void:
 	var scene := packed.instantiate()
 	root.add_child(scene)
 	await process_frame
+	var mobile_layout: Dictionary = scene.call("_mobile_control_layout", Vector2(960.0, 432.0))
+	var mobile_rows := 7
+	var mobile_last_row_bottom := float(mobile_layout["start_y"]) + float(mobile_rows - 1) * float(mobile_layout["row_step"]) + float(mobile_layout["button_h"])
+	if mobile_last_row_bottom > 432.0 or float(mobile_layout["dpad_back"].y) + float(mobile_layout["dpad_size"].y) > 432.0:
+		push_error("SMOKE_TEST_FAIL: landscape mobile controls overflow a 960x432 viewport")
+		quit(1)
+		return
+	# Cobrir convenções de nomes comuns encontradas em modelos industriais GLB.
+	var articulation_alias_cases := [
+		[scene.get("excavator_vehicle"), "Main_Boom", "boom"],
+		[scene.get("excavator_vehicle"), "Dipper_Arm", "arm"],
+		[scene.get("excavator_vehicle"), "Excavator_Shovel", "bucket"],
+		[scene.get("excavator_vehicle"), "Operator_Cabin", "cabin"],
+		[scene.get("dump_truck"), "Tipping_Body", "bed"],
+		[scene.get("bulldozer"), "Dozer_Blade", "blade"],
+		[scene.get("wheel_loader"), "Loader_Lift_Arm", "arm"],
+		[scene.get("wheel_loader"), "Front_Bucket", "bucket"]
+	]
+	for alias_case in articulation_alias_cases:
+		var alias_target := alias_case[0] as CharacterBody3D
+		var alias_name := str(alias_case[1])
+		var expected_slot := str(alias_case[2])
+		if str(scene.call("_model_articulation_slot", alias_target, alias_name)) != expected_slot:
+			push_error("SMOKE_TEST_FAIL: GLB articulation alias was not recognized: " + alias_name)
+			quit(1)
+			return
 	var menu_layer := scene.get("title_layer") as CanvasLayer
 	var menu_overlay := scene.get("title_overlay") as Control
 	if menu_layer == null or menu_overlay == null or not menu_layer.visible or not menu_overlay.visible:
