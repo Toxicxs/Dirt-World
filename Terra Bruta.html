@@ -83,18 +83,19 @@ function vnoise(x,z){const h=(a,b)=>{const s=Math.sin(a*127.1+b*311.7)*43758.545
  const xi=Math.floor(x),zi=Math.floor(z),u=x-xi,v=z-zi,f=t=>t*t*(3-2*t);
  return (h(xi,zi)*(1-f(u))+h(xi+1,zi)*f(u))*(1-f(v))+(h(xi,zi+1)*(1-f(u))+h(xi+1,zi+1)*f(u))*f(v);}
 const DEPOT={x:28,z:100,r:8}, QUARRY={x:100,z:100,r:9}, CRUSHER={x:86,z:88,r:6.5};
+const SELLERS=[{...DEPOT,mult:1,label:'Depósito central'},{x:140,z:82,r:8,mult:1.2,label:'Compradora norte'},{x:78,z:145,r:8,mult:1.1,label:'Compradora sul'}];
 const DEPOSITS=[{x:34,z:30,r:8,type:1},{x:92,z:26,r:9,type:2},{x:106,z:62,r:6,type:3},{x:142,z:34,r:10,type:1},{x:142,z:108,r:9,type:2},{x:48,z:142,r:11,type:3},{x:108,z:145,r:9,type:1}];
 let stumps=[],trees=[],rocks=[],flags=[],charges=[],money=0,stats={trees:0,rocks:0,ore:0,road:0,lap:0},done=[];
 function generate(){
  seed=7;stumps=[];trees=[];rocks=[];flags=[];charges=[];money=0;done=[];stats={trees:0,rocks:0,ore:0,road:0,lap:0};
  for(let z=0;z<N;z++)for(let x=0;x<N;x++){
   let h=4+vnoise(x/22,z/22)*4+vnoise(x/8,z/8)*1.1;
-  for(const [p,base] of [[DEPOT,5.5],[QUARRY,5.5],[CRUSHER,5.5],[{x:64,z:92,r:10},5.6]]){
+  for(const [p,base] of [...SELLERS.map(p=>[p,5.5]),[QUARRY,5.5],[CRUSHER,5.5],[{x:64,z:92,r:10},5.6]]){
    const d=Math.hypot(x-p.x,z-p.z),t=clamp((d-p.r)/9,0,1);h=h*t+base*(1-t);}
   const i=I(x,z);{const d=Math.hypot(x-POND.x,z-POND.z);if(d<POND.r+4){const t=clamp((POND.r+4-d)/5,0,1);h=h*(1-t)+(5.6-clamp((POND.r-d)/4,0,1)*1.1)*t;}}H[i]=BASE[i]=h;MT[i]=0;W[i]=0;G[i]=0;R[i]=0;COMP[i]=0;const dep=DEPOSITS.findIndex(p=>Math.hypot(x-p.x,z-p.z)<p.r);ORE[i]=dep>=0?1:0;ORETYPE[i]=dep>=0?DEPOSITS[dep].type:0;
   if(Math.hypot(x-QUARRY.x,z-QUARRY.z)<QUARRY.r)G[i]=1;
  }
- const free=(x,z,m)=>[DEPOT,QUARRY,CRUSHER,POND,{x:64,z:92,r:12}].every(p=>Math.hypot(x-p.x,z-p.z)>p.r+m);
+ const free=(x,z,m)=>[...SELLERS,QUARRY,CRUSHER,POND,{x:64,z:92,r:12}].every(p=>Math.hypot(x-p.x,z-p.z)>p.r+m);
  while(trees.length<950){const x=3+rnd()*(N-6),z=3+rnd()*(N-6);
   if(free(x,z,3)&&vnoise(x/17+9,z/17)>.42)trees.push({x,z,s:.8+rnd()*.7,fall:0,dir:0});}
  for(let k=0;k<260;k++)water();
@@ -163,7 +164,7 @@ function act(name){const v=V[cur];
  if(name==='drop'){const x=v.x+Math.sin(v.a)*3,z=v.z+Math.cos(v.a)*3;if(!dump(x,z,2.2,v.load,99))say('A lâmina está vazia.');}
  if(name==='dynamite'){if(charges.length>=8){say('Há muitas cargas ativas. Aguarde a detonação.');return;}const [x,z]=bucketPos(v);charges.push({x,z,t:2.8,r:3.6});say('Dinamite posicionada. Afaste a máquina!');}
   if(name==='bucket'){const [x,z]=bucketPos(v);const truck=V[2];
-  if(v.rock){if(Math.hypot(v.x-CRUSHER.x,v.z-CRUSHER.z)<CRUSHER.r+3){const type=v.rock.oreType||1,qty=Math.min(Math.max(0,v.cap-total(v.load)),Math.max(.5,v.rock.s*1.8));if(qty<.1){say('Caçamba cheia. Descarregue o minério primeiro.');return;}v.load.o+=qty;v.load.oreKinds??=[0,0,0];v.load.oreKinds[type-1]+=qty;v.rock=null;stats.rocks++;sfx('coin');say(`Britagem concluída: ${['ferro','cobre','ouro'][type-1]} +${qty.toFixed(1)} m³. Leve ao ponto de venda.`);}else{const oreType=v.rock.oreType||1;v.rock=null;money+=25;stats.rocks++;const rr={x,z,s:.6,oreType};rocks.push(rr);if(Math.hypot(x-DEPOT.x,z-DEPOT.z)<DEPOT.r){rocks.pop();money+=25;say('Pedra entregue no depósito! +$50');}}}
+  if(v.rock){if(Math.hypot(v.x-CRUSHER.x,v.z-CRUSHER.z)<CRUSHER.r+3){const type=v.rock.oreType||1,qty=Math.min(Math.max(0,v.cap-total(v.load)),Math.max(.5,v.rock.s*1.8));if(qty<.1){say('Caçamba cheia. Descarregue o minério primeiro.');return;}v.load.o+=qty;v.load.oreKinds??=[0,0,0];v.load.oreKinds[type-1]+=qty;v.rock=null;stats.rocks++;sfx('coin');say(`Britagem concluída: ${['ferro','cobre','ouro'][type-1]} +${qty.toFixed(1)} m³. Leve ao ponto de venda.`);}else{const oreType=v.rock.oreType||1;v.rock=null;money+=25;stats.rocks++;const rr={x,z,s:.6,oreType};rocks.push(rr);if(SELLERS.some(p=>Math.hypot(x-p.x,z-p.z)<p.r)){rocks.pop();money+=25;say('Pedra entregue no comprador! +$50');}}}
   else if(total(v.load)>.1){
    if(Math.hypot(x-truck.x+Math.sin(truck.a)*.9,z-truck.z+Math.cos(truck.a)*.9)<3){const room=truck.cap-total(truck.load),t=total(v.load),m=Math.min(room,t);
     for(const k of['d','g','o','c','s']){const q=(v.load[k]||0)*m/t;truck.load[k]=(truck.load[k]||0)+q;v.load[k]=(v.load[k]||0)-q;}truck.load.oreKinds??=[0,0,0];v.load.oreKinds??=[0,0,0];for(let k=0;k<3;k++){const q=(v.load.oreKinds[k]||0)*m/t;truck.load.oreKinds[k]+=q;v.load.oreKinds[k]-=q;}
@@ -176,7 +177,7 @@ function act(name){const v=V[cur];
   buildButtons();}
  if(name==='reach'){v.reach=v.reach>4?4:5.2;buildButtons();}
  if(name==='tip'){if(total(v.load)<.1){say('Caçamba vazia.');return;}
-  if(v.load.o>.5&&Math.hypot(v.x-DEPOT.x,v.z-DEPOT.z)<DEPOT.r){const q=v.load.o,k=v.load.oreKinds||[q,0,0],pay=Math.round((k[0]||0)*20+(k[1]||0)*32+(k[2]||0)*65);stats.ore+=q;money+=pay;sfx('coin');v.load.o=0;v.load.oreKinds=[0,0,0];say(`Minério vendido: +${pay} (ferro, cobre e ouro)`);return;}
+  const buyer=SELLERS.find(p=>Math.hypot(v.x-p.x,v.z-p.z)<p.r);if(v.load.o>.5&&buyer){const q=v.load.o,k=v.load.oreKinds||[q,0,0],pay=Math.round(((k[0]||0)*20+(k[1]||0)*32+(k[2]||0)*65)*buyer.mult);stats.ore+=q;money+=pay;sfx('coin');v.load.o=0;v.load.oreKinds=[0,0,0];say(`${buyer.label}: minério vendido por ${pay}`);return;}
   v.tipping=true;say('Ande devagar para espalhar uma camada.');}
  if(name==='gravel'){if(Math.hypot(v.x-QUARRY.x,v.z-QUARRY.z)>QUARRY.r+2){say('Vá até a cascalheira (área cinza).');return;}
   v.load.g+=Math.max(0,v.cap-total(v.load));say('Caminhão carregado com cascalho.');}
@@ -1033,7 +1034,7 @@ function terrain(){
   c=c.map((q,j)=>q*(1-g)+[.72,.70,.68][j]*g);
   if(W[i]>.05)c=[.45,.34,.22];
   const w=(1-wet*.3*(1-g*.7))*(1-R[i]*.6)*(1-COMP[i]*.1);
-  const dep=Math.hypot(x-DEPOT.x,z-DEPOT.z);if(dep<DEPOT.r&&dep>DEPOT.r-1.1)c=[.1,.4,.85];
+  for(const p of SELLERS){const dep=Math.hypot(x-p.x,z-p.z);if(dep<p.r&&dep>p.r-1.1)c=[.1,.4,.85];}
   const k=1+grass;TV.set([x,H[i],z,nx*k,2*k,nz*k,c[0]*w,c[1]*w,c[2]*w,GROUND+Math.min(.9,g*.9)],o);}
  gl.bindBuffer(gl.ARRAY_BUFFER,tbuf);gl.bufferData(gl.ARRAY_BUFFER,TV,gl.DYNAMIC_DRAW);dirtyT=false;grassDirty=true;}
 const WV=new Float32Array(N*N*10);let wbuf=null;
@@ -1042,7 +1043,7 @@ function waterMesh(){for(let z=0;z<N;z++)for(let x=0;x<N;x++){const i=I(x,z),d=W
  if(!wbuf)wbuf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,wbuf);gl.bufferData(gl.ARRAY_BUFFER,WV,gl.DYNAMIC_DRAW);waterDirty=false;}
 function grass(){const o=[];
  for(let z=1;z<N-1;z++)for(let x=1;x<N-1;x++){const i=I(x,z),h=Math.sin(x*91.7+z*47.3)*43758.5,r=h-Math.floor(h);
-  if(r>.1||G[i]>.1||W[i]>.03||matAt(i)!==EARTH||Math.abs(BASE[i]-H[i])>.05||Math.hypot(x-DEPOT.x,z-DEPOT.z)<DEPOT.r)continue;
+  if(r>.1||G[i]>.1||W[i]>.03||matAt(i)!==EARTH||Math.abs(BASE[i]-H[i])>.05||SELLERS.some(p=>Math.hypot(x-p.x,z-p.z)<p.r))continue;
   const px=x+r*1.6-.35,pz=z+((r*97)%1)*.8-.4,y=height(px,pz)-.03,flower=r<.008,big=vnoise(x/13+3,z/13);
   for(let k=0;k<3;k++){const a=r*40+k*2.1,dx=Math.cos(a)*.09,dz=Math.sin(a)*.09,top=[px+dx*2.4,y+.24+((r*31+k*.3)%1)*.16,pz+dz*2.4],col=flower&&k===0?[.95,.85,.3]:big>.55?[.52,.80,.22]:[.42,.73,.22];
    for(const p of[[px-dz*.6,y,pz+dx*.6],top,[px+dz*.6,y,pz-dx*.6]])vert(o,p,[0,1,0],col,LEAF);}}
@@ -1157,7 +1158,7 @@ function scenery(cx,cz){
  rocks.forEach(r=>{if(Math.hypot(r.x-cx,r.z-cz)>75)return;const k=Math.floor(r.s*1000);put('rock'+(k%3),chain(T(r.x,height(r.x,r.z)-r.s*.15,r.z),RY(k%6),S(r.s,r.s,r.s)));});
  flags.forEach((f,i)=>{const y=height(f.x,f.z),col=i===0?[1,1,1]:(lap&&lap.n===i)?[.2,.9,.3]:[.9,.15,.1];
   put('pole',T(f.x,y,f.z));put('flag',T(f.x+.44,y+2.45,f.z),col);});
- put('depot',chain(T(DEPOT.x-4,height(DEPOT.x-4,DEPOT.z+3),DEPOT.z+3),RY(.6)));
+ SELLERS.forEach((p,i)=>put('depot',chain(T(p.x-4,height(p.x-4,p.z+3),p.z+3),RY(i===0?.6:i===1?2.2:4.1),S(i===0?1:1.05,1,i===0?1:1.05))));
   put('shed',chain(T(CRUSHER.x-1.7,height(CRUSHER.x-1.7,CRUSHER.z),CRUSHER.z),RY(0),S(1.15,1.15,1.15)));
   put('conveyor',chain(T(CRUSHER.x+2.4,height(CRUSHER.x+2.4,CRUSHER.z)+.05,CRUSHER.z),RY(Math.PI/2),S(1.15,1.15,1.15)));
   put('pile',chain(T(CRUSHER.x+4.2,height(CRUSHER.x+4.2,CRUSHER.z),CRUSHER.z+2),S(.55,.45,.55)));
