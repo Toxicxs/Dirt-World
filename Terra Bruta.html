@@ -42,7 +42,7 @@ button.on{background:#d98a12;border-color:#ffd27a}
 </style></head><body>
 <div id="app">
 <canvas id="c"></canvas>
-<div id="top"><div id="info" class="p"></div><div style="display:flex;gap:5px"><button id="rainB" aria-label="Chuva">🌧️</button><button id="sndB" aria-label="Som">🔊</button><button id="landB" aria-label="Modo paisagem">🔄</button><button id="helpB">?</button></div></div>
+<div id="top"><div id="info" class="p"></div><div style="display:flex;gap:5px"><button id="rainB" aria-label="Chuva">🌧️</button><button id="sndB" aria-label="Som">🔊</button><button id="helpB">?</button></div></div>
 <div id="veh"></div>
 <div id="msg" class="p"></div>
 <div id="joy"><div id="knob"></div></div>
@@ -62,7 +62,7 @@ button.on{background:#d98a12;border-color:#ffd27a}
 <p><b>Celular:</b> alavanca à esquerda; arraste a tela para girar a câmera; pinça para zoom.<br>
 <b>Teclado:</b> WASD dirige, 1–5 troca de máquina, espaço/E/Q/R são os botões de ação, na ordem.</p>
 <button id="go" class="on">Jogar</button>
-<button id="goL">Jogar em paisagem</button>
+
 <button id="reset">Apagar tudo e começar de novo</button>
 </div></div>
 <div id="err">Este navegador não conseguiu iniciar o WebGL.</div>
@@ -189,13 +189,11 @@ function act(name){const v=V[cur];
 let lap=null,best=0,clock=0;
 
 /* ---------- tela em paisagem: se o app não gira, o jogo gira sozinho ---------- */
-let wantLand=false,rot=false,SW=innerWidth,SH=innerHeight;
-try{wantLand=localStorage.getItem(KEY+'-land')==='1'}catch(e){}
-function layout(){const W=innerWidth,H_=innerHeight,a=$('app');rot=wantLand&&H_>W;SW=rot?H_:W;SH=rot?W:H_;
+let rot=false,SW=innerWidth,SH=innerHeight;
+function layout(){const W=innerWidth,H_=innerHeight,a=$('app');rot=H_>W;SW=rot?H_:W;SH=rot?W:H_;
  a.style.width=SW+'px';a.style.height=SH+'px';a.style.transform=rot?`translateX(${W}px) rotate(90deg)`:'';a.className=SW>SH?'land':'';}
 /* converte o movimento do dedo para o sistema girado */
 const vec=(dx,dy)=>rot?[dy,-dx]:[dx,dy];
-function setLand(v){wantLand=v;try{localStorage.setItem(KEY+'-land',v?'1':'0')}catch(e){}joy={x:0,y:0};$('knob').style.transform='';layout();}
 addEventListener('resize',layout);
 
 /* ---------- som ---------- */
@@ -281,9 +279,7 @@ addEventListener('keyup',e=>{const k=e.key.toLowerCase();keys[k]=false;const a=a
  cv.onwheel=e=>cam.d=clamp(cam.d*(e.deltaY>0?1.1:.9),8,60);}
 $('rainB').onclick=()=>{rain=rain?0:1;weatherT=60;say(rain?'Começou a chover.':'A chuva parou.');};
 $('helpB').onclick=()=>$('help').style.display='flex';
-$('go').onclick=()=>{audioInit();if(wantLand&&$('help').dataset.seen!=='1')setLand(false);$('help').dataset.seen='1';$('help').style.display='none';};
-$('goL').onclick=()=>{audioInit();$('help').dataset.seen='1';setLand(true);$('help').style.display='none';};
-$('landB').onclick=()=>setLand(!wantLand);
+$('go').onclick=()=>{audioInit();try{if(screen.orientation?.lock)screen.orientation.lock('landscape').catch(()=>{});}catch(e){}$('help').dataset.seen='1';$('help').style.display='none';layout();};
 $('sndB').onclick=()=>{audioInit();muted=!muted;try{localStorage.setItem(KEY+'-mute',muted?'1':'0')}catch(e){}volume();};
 layout();
 let resetArm=false;$('reset').onclick=()=>{if(!resetArm){resetArm=true;$('reset').textContent='Toque de novo para confirmar';return;}
