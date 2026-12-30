@@ -2,7 +2,64 @@
 (async()=>{const s=document.getElementById('s');try{
 const source='https://raw.githubusercontent.com/Toxicxs/Dirt-World/main/Terra%20Bruta%20atualizado.html';
 s.textContent='Baixando o jogo original…';const r=await fetch(source,{cache:'no-store'});if(!r.ok)throw Error('Não foi possível obter o HTML base ('+r.status+')');let html=await r.text();
-const addon="<script type=\"importmap\">{\"imports\":{\"three\":\"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js\"}}</script><script type=\"module\">\n(async()=>{const badge=document.createElement('div');badge.style.cssText='position:fixed;z-index:99999;left:10px;bottom:10px;background:#182027e8;color:white;padding:8px 12px;border-radius:8px;font:12px sans-serif;max-width:85vw';badge.textContent='Carregando máquinas 3D…';document.body.appendChild(badge);\ntry{const THREE=await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');const {GLTFLoader}=await import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js');const loader=new GLTFLoader();\nfunction convert(gltf,target){const root=gltf.scene;root.updateMatrixWorld(true);const box=new THREE.Box3(),faces=[];root.traverse(o=>{if(!o.isMesh||!o.geometry?.attributes?.position)return;const g=o.geometry,p=g.attributes.position,n=g.attributes.normal,idx=g.index,mats=Array.isArray(o.material)?o.material:[o.material];for(let gi=0;gi<(g.groups.length||1);gi++){const gr=g.groups[gi]||{start:0,count:idx?idx.count:p.count,materialIndex:0},mat=mats[gr.materialIndex]||mats[0],base=mat?.color||new THREE.Color(.7,.7,.7);for(let j=gr.start;j<gr.start+gr.count;j+=3){const face=[];for(let k=0;k<3;k++){const vi=idx?idx.getX(j+k):j+k,pt=new THREE.Vector3().fromBufferAttribute(p,vi).applyMatrix4(o.matrixWorld),nn=n?new THREE.Vector3().fromBufferAttribute(n,vi).applyMatrix3(new THREE.Matrix3().getNormalMatrix(o.matrixWorld)).normalize():new THREE.Vector3(0,1,0),cc=g.attributes.color?new THREE.Color().fromBufferAttribute(g.attributes.color,vi):base;box.expandByPoint(pt);face.push({pt,nn,cc});}faces.push(face);}}});if(!faces.length)throw Error('GLB sem geometria');const size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3()),sc=Math.min(target[0]/size.x,target[1]/size.y,target[2]/size.z),a=[];for(const face of faces)for(const v of face)a.push((v.pt.x-center.x)*sc,(v.pt.y-box.min.y)*sc,(v.pt.z-center.z)*sc,v.nn.x,v.nn.y,v.nn.z,v.cc.r,v.cc.g,v.cc.b,0);return mesh(a);}\nfunction blank(){return {b:gl.createBuffer(),ob:gl.createBuffer(),n:0};}\nasync function load(key,url,size){badge.textContent='Importando '+key+'…';MS[key]=convert(await loader.loadAsync(url),size);}\nconst base='https://github.com/Toxicxs/Dirt-World/releases/download/Dirtworld/';\nawait load('dozer',base+'komatsu_d51pxi-24_dozer.glb',[3.7,2.9,5.8]);MS.dozerFrame=blank();MS.blade=blank();\nawait load('truck',base+'pete-_driving_articulated_dump_truck.glb',[3.8,4,8]);MS.wheelTruck=blank();MS.bed=blank();\nawait load('grader',base+'caterpillar_140h_motor_grader.glb',[3.6,3,8]);const originalMachines=machines;machines=function(dt){originalMachines(dt);put('grader',chain(T(67,height(67,91),91),RY(1.5708)));};\nbadge.textContent='Modelos 3D carregados: Komatsu, caminhão articulado e motoniveladora.';setTimeout(()=>badge.remove(),7000);\n}catch(err){console.error(err);badge.textContent='Falha ao carregar os modelos 3D. Verifique a conexão e recarregue.';}})();\n<\/script>";
+const addon="<script type=\"importmap\">{\"imports\":{\"three\":\"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js\"}}</script><script type=\"module\">
+(async()=>{const badge=document.createElement('div');badge.style.cssText='position:fixed;z-index:99999;left:10px;bottom:10px;background:#182027ed;color:white;padding:9px 12px;border-radius:8px;font:12px sans-serif;max-width:88vw';badge.textContent='Preparando modelos 3D…';document.body.appendChild(badge);
+try{
+ const THREE=await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
+ const {GLTFLoader}=await import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js');
+ if(!window.WebGLRenderingContext||!gl||!MS||typeof mesh!=='function'||typeof machines!=='function')throw Error('O motor 3D do jogo não está pronto.');
+ const loader=new GLTFLoader();
+ function convert(gltf,target,maxTriangles=18000){
+  const root=gltf.scene;root.updateMatrixWorld(true);const box=new THREE.Box3();
+  const parts=[];let total=0;
+  root.traverse(o=>{if(!o.isMesh||!o.geometry?.attributes?.position)return;
+   const g=o.geometry,p=g.attributes.position,idx=g.index,mats=Array.isArray(o.material)?o.material:[o.material];
+   const groups=g.groups.length?g.groups:[{start:0,count:idx?idx.count:p.count,materialIndex:0}];
+   const normalMatrix=new THREE.Matrix3().getNormalMatrix(o.matrixWorld);
+   for(const gr of groups){const mat=mats[gr.materialIndex]||mats[0],color=mat?.color||new THREE.Color(.72,.68,.55);
+    const first=Math.max(0,gr.start|0),last=Math.min(idx?idx.count:p.count,first+(gr.count|0));
+    if(last-first<3)continue;
+    parts.push({o,g,p,idx,first,last,normalMatrix,color});total+=Math.floor((last-first)/3);
+   }
+  });
+  if(!total)throw Error('O arquivo não contém malhas trianguladas.');
+  const stride=Math.max(1,Math.ceil(total/maxTriangles)),kept=Math.ceil(total/stride);
+  const out=new Float32Array(kept*3*10);let cursor=0,tri=0;
+  for(const part of parts){const {o,g,p,idx,first,last,normalMatrix,color}=part,n=g.attributes.normal,col=g.attributes.color;
+   for(let j=first;j+2<last;j+=3,tri++){
+    if(tri%stride!==0)continue;
+    for(let k=0;k<3;k++){
+     const vi=idx?idx.getX(j+k):j+k;
+     const pt=new THREE.Vector3().fromBufferAttribute(p,vi).applyMatrix4(o.matrixWorld);
+     const nn=n?new THREE.Vector3().fromBufferAttribute(n,vi).applyMatrix3(normalMatrix).normalize():new THREE.Vector3(0,1,0);
+     const cc=col?new THREE.Color().fromBufferAttribute(col,vi):color;
+     box.expandByPoint(pt);
+     out[cursor++]=pt.x;out[cursor++]=pt.y;out[cursor++]=pt.z;
+     out[cursor++]=nn.x;out[cursor++]=nn.y;out[cursor++]=nn.z;
+     out[cursor++]=cc.r;out[cursor++]=cc.g;out[cursor++]=cc.b;out[cursor++]=0;
+    }
+   }
+  }
+  const size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3());
+  const scale=Math.min(target[0]/Math.max(size.x,.001),target[1]/Math.max(size.y,.001),target[2]/Math.max(size.z,.001));
+  for(let i=0;i<cursor;i+=10){out[i]=(out[i]-center.x)*scale;out[i+1]=(out[i+1]-box.min.y)*scale;out[i+2]=(out[i+2]-center.z)*scale;}
+  return mesh(out.subarray(0,cursor));
+ }
+ function emptyMesh(){const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(0),gl.STATIC_DRAW);return{b,ob:b,n:0};}
+ async function load(key,file,size,limit){badge.textContent='Baixando e otimizando '+key+'…';const url='https://github.com/Toxicxs/Dirt-World/releases/download/Dirtworld/'+file;const data=await loader.loadAsync(url);badge.textContent='Montando '+key+'…';MS[key]=convert(data,size,limit);data.scene.clear();return true;}
+ await load('dozer','komatsu_d51pxi-24_dozer.glb',[3.7,2.9,5.8],15000);
+ MS.dozerFrame=emptyMesh();MS.blade=emptyMesh();
+ await load('truck','pete-_driving_articulated_dump_truck.glb',[3.8,4,8],15000);
+ MS.wheelTruck=emptyMesh();MS.bed=emptyMesh();
+ await load('grader','caterpillar_140h_motor_grader.glb',[3.6,3,8],12000);
+ const originalMachines=machines;
+ machines=function(dt){originalMachines(dt);put('grader',chain(T(67,height(67,91),91),RY(1.5708)));};
+ badge.textContent='Integração concluída: trator de esteiras, caminhão articulado e motoniveladora.';
+ setTimeout(()=>badge.remove(),6500);
+}catch(err){console.error('Dirt-World 3D preview:',err);badge.textContent='Erro nos modelos 3D: '+(err?.message||String(err));}
+})();
+<\\/script>";
+
 html=html.replace('</body>',addon+'</body>');
 const blob=new Blob([html],{type:'text/html'}),url=URL.createObjectURL(blob);document.getElementById('game').src=url;s.textContent='Prévia carregada. Os modelos 3D serão importados agora.';setTimeout(()=>s.remove(),5000);
 }catch(e){s.textContent='Erro ao abrir prévia: '+e.message;}})();
