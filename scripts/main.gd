@@ -1133,7 +1133,9 @@ func _loader_scoop_terrain(delta: float) -> void:
 			terrain_heights[idx] = new_h
 	if removed > 0.001:
 		_play_digging_audio(wheel_loader)
-		var amount := minf(removed * terrain_step * terrain_step * 0.0018, loader_capacity - loader_load)
+		# Volume retirado = soma das alturas alteradas x área de cada célula.
+		# O fator 0.045 mantém a escala de carga compatível com a caçamba e com a malha 2m.
+		var amount := minf(removed * terrain_step * terrain_step * 0.045, loader_capacity - loader_load)
 		loader_load += amount
 		excavated_soil += amount
 		_spawn_loader_scoop_dust(loader_bucket.to_global(Vector3(0.0, -0.62, -0.88)))
