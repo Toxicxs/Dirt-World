@@ -66,3 +66,5 @@ open(sys.argv[2], 'w', encoding='utf-8').write(out)
 print('patch aplicado', len(src), '->', len(out))
 
 # Execucao manual do workflow Melhorias Terra Bruta (sem alterar o comportamento do patch).
+
+# Nova tentativa de execucao manual do workflow em 30/12/2026.
