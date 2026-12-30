@@ -1,0 +1,72 @@
+name: Build standalone Dirt-World HTML
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - html-3d-machines-preview
+    paths:
+      - 'Dirt-World-3D-Preview.html'
+      - '.github/workflows/build-standalone-html.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout preview branch
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Get original game HTML
+        run: |
+          git fetch origin main
+          git show origin/main:"Terra Bruta atualizado.html" > /tmp/game.html
+
+      - name: Assemble standalone HTML
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          wrapper = Path("Dirt-World-3D-Preview.html").read_text(encoding="utf-8")
+          marker = 'const addon="'
+          start = wrapper.find(marker)
+          if start < 0:
+              raise SystemExit("Não encontrei o bloco de integração 3D no preview.")
+          start += len(marker)
+          end = wrapper.find('";\n\nhtml=', start)
+          if end < 0:
+              raise SystemExit("Não encontrei o fim do bloco de integração 3D.")
+          encoded = wrapper[start:end].replace("\r\n", "\\n").replace("\n", "\\n")
+          addon = json.loads('"' + encoded + '"')
+
+          base = Path("/tmp/game.html").read_text(encoding="utf-8")
+          if "</body>" not in base:
+              raise SystemExit("HTML original não contém </body>.")
+          result = base.replace("</body>", addon + "</body>", 1)
+          out = Path("Dirt-World-3D-Standalone.html")
+          out.write_text(result, encoding="utf-8")
+          print(f"Arquivo gerado: {out} ({out.stat().st_size:,} bytes)")
+          PY
+
+      - name: Upload standalone HTML artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Dirt-World-3D-Standalone
+          path: Dirt-World-3D-Standalone.html
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish generated HTML to preview branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Dirt-World-3D-Standalone.html
+          if ! git diff --cached --quiet; then
+            git commit -m "Build standalone Dirt-World HTML"
+            git push origin HEAD:html-3d-machines-preview
+          fi
