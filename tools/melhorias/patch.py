@@ -64,3 +64,5 @@ rep("$('sndB').textContent=muted?'🔇':'🔊';}", "$('sndB').textContent=muted?
 
 open(sys.argv[2], 'w', encoding='utf-8').write(out)
 print('patch aplicado', len(src), '->', len(out))
+
+# Execucao manual do workflow Melhorias Terra Bruta (sem alterar o comportamento do patch).
