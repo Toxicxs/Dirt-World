@@ -1,0 +1,54 @@
+name: Melhorias Terra Bruta
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - "tools/melhorias/**"
+      - ".github/workflows/melhorias-terra.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  melhorias:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Baixar HTML original
+        run: |
+          curl -fL --retry 3 'https://raw.githubusercontent.com/Toxicxs/Dirt-World/main/Terra%20Bruta%20Atualizado%20Com%20Todas%20as%20M%C3%A1quinas.html' -o original.html
+          ls -lh original.html
+
+      - name: Aplicar patch e validar JS
+        run: |
+          python3 tools/melhorias/patch.py original.html saida.html
+          ls -lh saida.html
+          python3 - <<'PY'
+          import re
+          s=open('saida.html',encoding='utf-8').read()
+          blocks=re.findall(r'<script[^>]*>(.*?)</script>', s, re.S|re.I)
+          print('script blocks', len(blocks))
+          assert blocks, 'sem script'
+          open('/tmp/out.js','w',encoding='utf-8').write('\n'.join(blocks))
+          PY
+          node --check /tmp/out.js
+
+      - name: Relatorio de pecas dos modelos
+        run: |
+          python3 tools/melhorias/modelos.py saida.html > relatorio-modelos.txt || true
+          head -80 relatorio-modelos.txt || true
+
+      - name: Publicar artefatos
+        uses: actions/upload-artifact@v4
+        with:
+          name: terra-bruta-melhorias
+          path: |
+            saida.html
+            relatorio-modelos.txt
+          if-no-files-found: warn
+          retention-days: 14
+          
