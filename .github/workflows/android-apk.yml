@@ -2,7 +2,7 @@ name: Build Dirt World Android APK
 
 on:
   push:
-    branches: [ main, android-apk-test ]
+    branches: [ main, android-apk-test, godot-main-development ]
   workflow_dispatch:
 
 permissions:
