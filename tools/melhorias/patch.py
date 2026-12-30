@@ -68,3 +68,4 @@ print('patch aplicado', len(src), '->', len(out))
 # Execucao manual do workflow Melhorias Terra Bruta (sem alterar o comportamento do patch).
 
 # Nova tentativa de execucao manual do workflow em 30/12/2026.
+# disparo manual solicitado em 2026-12-30 apos limpeza da fila
