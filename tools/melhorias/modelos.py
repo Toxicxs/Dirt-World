@@ -14,3 +14,5 @@ for k, v in D.items():
         continue
     info = {kk: (len(vv) if isinstance(vv, str) else vv) for kk, vv in v.items() if kk in ('p', 'n', 'u', 'i', 'w')}
     print(k, info)
+
+# Reexecucao manual do relatorio Melhorias Terra Bruta.
