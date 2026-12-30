@@ -508,10 +508,13 @@ func _refresh_soil_visuals() -> void:
 		var loader_fill := clampf(loader_load / loader_capacity, 0.0, 1.0)
 		for i in range(loader_soil_clumps.size()):
 			var clump := loader_soil_clumps[i]
-			var reveal_threshold := float(i) * 0.055
-			clump.visible = loader_fill > reveal_threshold + 0.015
-			var mound_scale := 0.72 + loader_fill * 0.42
-			clump.scale = Vector3(mound_scale, 0.55 + loader_fill * 0.55, mound_scale * 1.08)
+			# A carga começa a formar vários torrões mesmo com a caçamba parcialmente cheia.
+			# A malha mais fina produz valores de escavação menores por chamada; os
+			# limiares visuais são proporcionais à fração real de capacidade carregada.
+			var reveal_threshold := float(i) * 0.012
+			clump.visible = loader_fill > reveal_threshold + 0.004
+			var mound_scale := 0.62 + loader_fill * 0.52
+			clump.scale = Vector3(mound_scale, 0.42 + loader_fill * 0.68, mound_scale * 1.08)
 	if delivered_pile != null:
 		var pile_fill := clampf(delivered_soil / 30.0, 0.0, 1.0)
 		delivered_pile.scale = Vector3(0.4 + pile_fill * 1.4, 0.08 + pile_fill * 0.75, 0.4 + pile_fill * 1.2)
