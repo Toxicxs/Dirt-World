@@ -2,12 +2,12 @@
 (async()=>{const s=document.getElementById('s');try{
 const source='https://raw.githubusercontent.com/Toxicxs/Dirt-World/main/Terra%20Bruta%20atualizado.html';
 s.textContent='Baixando o jogo original…';const r=await fetch(source,{cache:'no-store'});if(!r.ok)throw Error('Não foi possível obter o HTML base ('+r.status+')');let html=await r.text();
-const addon="<script type=\"importmap\">{\"imports\":{\"three\":\"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js\"}}<\/script><script type=\"module\">
+const addon="<script>window.__DW3D={gl,MS,mesh,machines,put,chain,T,RY,height};<\\/script><script type=\"importmap\">{\"imports\":{\"three\":\"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js\"}}<\/script><script type=\"module\">
 (async()=>{const badge=document.createElement('div');badge.style.cssText='position:fixed;z-index:99999;left:10px;bottom:10px;background:#182027ed;color:white;padding:9px 12px;border-radius:8px;font:12px sans-serif;max-width:88vw';badge.textContent='Preparando modelos 3D…';document.body.appendChild(badge);
 try{
  const THREE=await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
  const {GLTFLoader}=await import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js');
- if(!window.WebGLRenderingContext||!gl||!MS||typeof mesh!=='function'||typeof machines!=='function')throw Error('O motor 3D do jogo não está pronto.');
+ const api=window.__DW3D;if(!window.WebGLRenderingContext||!api)throw Error('Não foi possível conectar ao motor do jogo.');const {gl,MS,mesh,machines,put,chain,T,RY,height}=api;if(!gl||!MS||typeof mesh!=='function'||typeof machines!=='function')throw Error('O motor 3D do jogo não está pronto.');
  const loader=new GLTFLoader();
  function convert(gltf,target,maxTriangles=18000){
   const root=gltf.scene;root.updateMatrixWorld(true);const box=new THREE.Box3();
