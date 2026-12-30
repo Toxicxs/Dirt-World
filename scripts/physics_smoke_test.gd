@@ -293,6 +293,22 @@ func _run_physics_smoke_test() -> void:
 		push_error("SMOKE_TEST_FAIL: bulldozer did not drive safely")
 		quit(1)
 		return
+	# Verifica marcas rasas das esteiras no terreno durante o deslocamento.
+	var dozer_track_heights: PackedFloat32Array = (scene.get("terrain_heights") as PackedFloat32Array).duplicate()
+	dozer.velocity = Vector3(0.0, 0.0, -2.0)
+	scene.set("dozer_track_stamp_timer", 0.0)
+	scene.call("_stamp_dozer_tracks", 0.4)
+	var track_deformation_found := false
+	var terrain_after_tracks: PackedFloat32Array = scene.get("terrain_heights")
+	for terrain_index in range(terrain_after_tracks.size()):
+		if terrain_after_tracks[terrain_index] < dozer_track_heights[terrain_index] - 0.001:
+			track_deformation_found = true
+			break
+	if not track_deformation_found:
+		push_error("SMOKE_TEST_FAIL: bulldozer tracks did not deform terrain")
+		quit(1)
+		return
+	dozer.velocity = Vector3.ZERO
 	scene.call("_switch_active_vehicle")
 	if scene.get("vehicle") != loader:
 		push_error("SMOKE_TEST_FAIL: wheel loader switch failed")
