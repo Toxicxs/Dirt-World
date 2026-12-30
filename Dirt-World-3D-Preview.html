@@ -58,7 +58,7 @@ try{
  setTimeout(()=>badge.remove(),6500);
 }catch(err){console.error('Dirt-World 3D preview:',err);badge.textContent='Erro nos modelos 3D: '+(err?.message||String(err));}
 })();
-<\\/script>";
+<\/script>";
 
 html=html.replace('</body>',addon+'</body>');
 const blob=new Blob([html],{type:'text/html'}),url=URL.createObjectURL(blob);document.getElementById('game').src=url;s.textContent='Prévia carregada. Os modelos 3D serão importados agora.';setTimeout(()=>s.remove(),5000);
