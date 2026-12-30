@@ -35,6 +35,7 @@ var dozer_blade_pivot: Node3D
 var dozer_blade_angle := 0.0
 var dozer_track_parts: Array[MeshInstance3D] = []
 var dozer_grade_timer := 0.0
+var dozer_track_stamp_timer := 0.0
 var dump_bed_pivot: Node3D
 var dump_bed_angle := 0.0
 var truck_load := 0.0
@@ -533,6 +534,43 @@ func _update_soil_hud() -> void:
 			mission_label.text = "CONTRATO %d/3: %s  |  %.1f / %.1f m³\nPRÊMIO: $%d  |  SALDO: $%d" % [mission_index + 1, MISSION_NAMES[mission_index], contract_progress, target - previous_target, MISSION_REWARDS[mission_index], mission_money]
 		else:
 			mission_label.text = "TODOS OS CONTRATOS CONCLUÍDOS!  |  SALDO: $%d" % mission_money
+
+
+func _stamp_dozer_tracks(delta: float) -> void:
+	# Esteiras deixam marcas rasas no solo quando o trator se desloca.
+	if bulldozer == null or not engine_running:
+		return
+	var horizontal_speed := Vector2(bulldozer.velocity.x, bulldozer.velocity.z).length()
+	if horizontal_speed < 1.0:
+		return
+	dozer_track_stamp_timer = maxf(0.0, dozer_track_stamp_timer - delta)
+	if dozer_track_stamp_timer > 0.0:
+		return
+	var center := terrain_body.to_local(bulldozer.global_position)
+	var grid_x := clampi(int(round((center.x + WORLD_SIZE * 0.5) / terrain_step)), 2, terrain_resolution - 3)
+	var grid_z := clampi(int(round((center.z + WORLD_SIZE * 0.5) / terrain_step)), 2, terrain_resolution - 3)
+	var changed := false
+	var stamp_cells := ceili(3.2 / terrain_step)
+	for z in range(maxi(1, grid_z - stamp_cells), mini(terrain_resolution - 1, grid_z + stamp_cells + 1)):
+		for x in range(maxi(1, grid_x - stamp_cells), mini(terrain_resolution - 1, grid_x + stamp_cells + 1)):
+			var index := z * terrain_resolution + x
+			var world_point := terrain_body.to_global(Vector3(-WORLD_SIZE * 0.5 + float(x) * terrain_step, 0.0, -WORLD_SIZE * 0.5 + float(z) * terrain_step))
+			var machine_point := bulldozer.to_local(world_point)
+			for side in [-1.0, 1.0]:
+				var across := (machine_point.x - side * 0.9) / 1.15
+				var along := machine_point.z / 2.0
+				var distance := Vector2(across, along).length()
+				if distance >= 1.0:
+					continue
+				var falloff := 1.0 - smoothstep(0.0, 1.0, distance)
+				var old_height: float = terrain_heights[index]
+				var new_height := maxf(-3.5, old_height - 0.075 * falloff)
+				if new_height < old_height - 0.0001:
+					terrain_heights[index] = new_height
+					changed = true
+	if changed:
+		_rebuild_terrain_mesh()
+		dozer_track_stamp_timer = 0.38
 
 
 func _terrain_height(x: float, z: float) -> float:
@@ -1953,6 +1991,7 @@ func _physics_process(delta: float) -> void:
 			dozer_blade_pivot.rotation.x = dozer_blade_angle
 		_update_dozer_hydraulics()
 		_grade_terrain(delta)
+		_stamp_dozer_tracks(delta)
 
 	if engine_running and vehicle == excavator_vehicle and Input.is_action_pressed("cabin_left"):
 		cabin.rotate_y(cabin_speed * delta)
