@@ -75,8 +75,8 @@ var terrain_surface: MeshInstance3D
 var terrain_collision: CollisionShape3D
 var terrain_material: StandardMaterial3D
 var terrain_heights := PackedFloat32Array()
-var terrain_resolution := 49
-var terrain_step := WORLD_SIZE / 48.0
+var terrain_resolution := 121
+var terrain_step := WORLD_SIZE / float(terrain_resolution - 1)
 var terrain_rebuild_timer := 0.0
 var excavated_soil := 0.0
 var bucket_load := 0.0
@@ -337,20 +337,23 @@ func _dig_terrain(delta: float) -> void:
 	if local_tip.y > ground_y + 1.35 or local_tip.y < ground_y - 1.2:
 		return
 	var removed := 0.0
-	for z in range(maxi(0, grid_z - 2), mini(terrain_resolution, grid_z + 3)):
-		for x in range(maxi(0, grid_x - 2), mini(terrain_resolution, grid_x + 3)):
-			var distance := Vector2(float(x - grid_x), float(z - grid_z)).length()
-			if distance > 2.25:
+	var brush_radius := 4.5
+	var brush_cells := ceili(brush_radius / terrain_step)
+	for z in range(maxi(0, grid_z - brush_cells), mini(terrain_resolution, grid_z + brush_cells + 1)):
+		for x in range(maxi(0, grid_x - brush_cells), mini(terrain_resolution, grid_x + brush_cells + 1)):
+			var distance := Vector2(float(x - grid_x) * terrain_step, float(z - grid_z) * terrain_step).length()
+			if distance > brush_radius:
 				continue
 			var index := z * terrain_resolution + x
-			var amount := 0.12 * (1.0 - distance / 2.5)
+			var falloff := 1.0 - smoothstep(0.0, brush_radius, distance)
+			var amount := 0.16 * falloff
 			var old_height: float = terrain_heights[index]
-			terrain_heights[index] = maxf(-2.5, old_height - amount)
+			terrain_heights[index] = maxf(-3.5, old_height - amount)
 			removed += old_height - terrain_heights[index]
 	if removed > 0.001:
 		_play_digging_audio(excavator_vehicle)
 		# Conversão inicial aproximada para volume de carga, limitada pela caçamba.
-		var collected_volume := removed * 0.04
+		var collected_volume := removed * terrain_step * terrain_step * 0.0016
 		var accepted_volume := minf(collected_volume, bucket_capacity - bucket_load)
 		bucket_load += accepted_volume
 		excavated_soil += accepted_volume
@@ -907,16 +910,19 @@ func _grade_terrain(delta: float) -> void:
 	grid_z = clampi(grid_z, 1, terrain_resolution - 2)
 	var reference_height: float = terrain_heights[grid_z * terrain_resolution + grid_x]
 	var changed := false
-	for z in range(maxi(1, grid_z - 2), mini(terrain_resolution - 1, grid_z + 3)):
-		for x in range(maxi(1, grid_x - 3), mini(terrain_resolution - 1, grid_x + 4)):
-			var distance := Vector2(float(x - grid_x) * 0.8, float(z - grid_z)).length()
-			if distance > 3.0:
+	var blade_radius := 5.5
+	var blade_cells := ceili(blade_radius / terrain_step)
+	for z in range(maxi(1, grid_z - blade_cells), mini(terrain_resolution - 1, grid_z + blade_cells + 1)):
+		for x in range(maxi(1, grid_x - blade_cells), mini(terrain_resolution - 1, grid_x + blade_cells + 1)):
+			var distance := Vector2(float(x - grid_x) * terrain_step, float(z - grid_z) * terrain_step).length()
+			if distance > blade_radius:
 				continue
 			var index := z * terrain_resolution + x
 			var old_height: float = terrain_heights[index]
 			var target_height := reference_height + 0.04
 			if old_height > target_height + 0.015:
-				terrain_heights[index] = maxf(target_height, old_height - 0.07)
+				var falloff := 1.0 - smoothstep(0.0, blade_radius, distance)
+				terrain_heights[index] = maxf(target_height, old_height - 0.09 * falloff)
 				changed = true
 	if changed:
 		_rebuild_terrain_mesh()
@@ -1109,19 +1115,22 @@ func _loader_scoop_terrain(delta: float) -> void:
 	if lip.y > ground_y + 1.0 or lip.y < ground_y - 0.8:
 		return
 	var removed := 0.0
-	for z in range(maxi(1, gz - 2), mini(terrain_resolution - 1, gz + 3)):
-		for x in range(maxi(1, gx - 3), mini(terrain_resolution - 1, gx + 4)):
-			var dist := Vector2(float(x - gx) * 0.75, float(z - gz)).length()
-			if dist > 2.8:
+	var brush_radius := 4.8
+	var brush_cells := ceili(brush_radius / terrain_step)
+	for z in range(maxi(1, gz - brush_cells), mini(terrain_resolution - 1, gz + brush_cells + 1)):
+		for x in range(maxi(1, gx - brush_cells), mini(terrain_resolution - 1, gx + brush_cells + 1)):
+			var dist := Vector2(float(x - gx) * terrain_step, float(z - gz) * terrain_step).length()
+			if dist > brush_radius:
 				continue
 			var idx := z * terrain_resolution + x
 			var old_h: float = terrain_heights[idx]
-			var new_h := maxf(-2.5, old_h - 0.11 * (1.0 - dist / 3.0))
+			var falloff := 1.0 - smoothstep(0.0, brush_radius, dist)
+			var new_h := maxf(-3.5, old_h - 0.15 * falloff)
 			removed += old_h - new_h
 			terrain_heights[idx] = new_h
 	if removed > 0.001:
 		_play_digging_audio(wheel_loader)
-		var amount := minf(removed * 0.045, loader_capacity - loader_load)
+		var amount := minf(removed * terrain_step * terrain_step * 0.0018, loader_capacity - loader_load)
 		loader_load += amount
 		excavated_soil += amount
 		_spawn_loader_scoop_dust(loader_bucket.to_global(Vector3(0.0, -0.62, -0.88)))
@@ -2098,6 +2107,7 @@ func _save_game() -> void:
 		heights.append(height)
 	var data := {
 		"save_version": 1,
+		"terrain_resolution": terrain_resolution,
 		"terrain_heights": heights,
 		"excavator_position": _vector3_to_save_array(excavator_vehicle.global_position),
 		"truck_position": _vector3_to_save_array(dump_truck.global_position),
@@ -2142,12 +2152,33 @@ func _load_game() -> void:
 		return
 	var data: Dictionary = parsed
 	var heights: Array = data.get("terrain_heights", [])
-	if heights.size() != terrain_heights.size():
+	var saved_resolution := int(data.get("terrain_resolution", 49))
+	if heights.size() == terrain_heights.size() and saved_resolution == terrain_resolution:
+		for i in range(terrain_heights.size()):
+			terrain_heights[i] = float(heights[i])
+	elif saved_resolution == 49 and heights.size() == 49 * 49:
+		# Migra saves antigos de 49x49 para a nova malha sem perder as escavações.
+		for z in range(terrain_resolution):
+			for x in range(terrain_resolution):
+				var old_x := float(x) * 48.0 / float(terrain_resolution - 1)
+				var old_z := float(z) * 48.0 / float(terrain_resolution - 1)
+				var x0 := clampi(int(floor(old_x)), 0, 48)
+				var z0 := clampi(int(floor(old_z)), 0, 48)
+				var x1 := mini(x0 + 1, 48)
+				var z1 := mini(z0 + 1, 48)
+				var tx := old_x - float(x0)
+				var tz := old_z - float(z0)
+				var h00 := float(heights[z0 * 49 + x0])
+				var h10 := float(heights[z0 * 49 + x1])
+				var h01 := float(heights[z1 * 49 + x0])
+				var h11 := float(heights[z1 * 49 + x1])
+				var top := lerpf(h00, h10, tx)
+				var bottom := lerpf(h01, h11, tx)
+				terrain_heights[z * terrain_resolution + x] = lerpf(top, bottom, tz)
+	else:
 		if save_status_label != null:
 			save_status_label.text = "SALVAMENTO INCOMPATÍVEL COM ESTE MAPA"
 		return
-	for i in range(terrain_heights.size()):
-		terrain_heights[i] = float(heights[i])
 	_rebuild_terrain_mesh()
 	excavator_vehicle.global_position = _saved_array_to_vector3(data.get("excavator_position"), excavator_vehicle.global_position)
 	dump_truck.global_position = _saved_array_to_vector3(data.get("truck_position"), dump_truck.global_position)
