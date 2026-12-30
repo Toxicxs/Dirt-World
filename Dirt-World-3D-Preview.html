@@ -2,7 +2,7 @@
 (async()=>{const s=document.getElementById('s');try{
 const source='https://cdn.jsdelivr.net/gh/Toxicxs/Dirt-World@main/Terra%20Bruta%20atualizado.html';
 s.textContent='Baixando o jogo original…';const r=await fetch(source,{cache:'no-store'});if(!r.ok)throw Error('Não foi possível obter o HTML base ('+r.status+')');let html=await r.text();
-const addon="<script>window.__DW3D={gl,MS,mesh,machines,put,chain,T,RY,height};<\\/script><script type=\"importmap\">{\"imports\":{\"three\":\"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js\"}}<\/script><script type=\"module\">
+const addon="<script>window.__DW3D={gl,MS,mesh,machines,put,chain,T,RY,height,originalMachines:machines,setMachines(fn){machines=fn;}};<\\/script><script type=\"importmap\">{\"imports\":{\"three\":\"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js\"}}<\/script><script type=\"module\">
 (async()=>{const badge=document.createElement('div');badge.style.cssText='position:fixed;z-index:99999;left:10px;bottom:10px;background:#182027ed;color:white;padding:9px 12px;border-radius:8px;font:12px sans-serif;max-width:88vw';badge.textContent='Preparando modelos 3D…';document.body.appendChild(badge);
 try{
  const THREE=await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
@@ -52,8 +52,7 @@ try{
  await load('truck','pete-_driving_articulated_dump_truck.glb',[3.8,4,8],15000);
  MS.wheelTruck=emptyMesh();MS.bed=emptyMesh();
  await load('grader','caterpillar_140h_motor_grader.glb',[3.6,3,8],12000);
- const originalMachines=machines;
- machines=function(dt){originalMachines(dt);put('grader',chain(T(67,height(67,91),91),RY(1.5708)));};
+ api.setMachines(function(dt){api.originalMachines(dt);api.put('grader',api.chain(api.T(67,api.height(67,91),91),api.RY(1.5708)));});
  badge.textContent='Integração concluída: trator de esteiras, caminhão articulado e motoniveladora.';
  setTimeout(()=>badge.remove(),6500);
 }catch(err){console.error('Dirt-World 3D preview:',err);badge.textContent='Erro nos modelos 3D: '+(err?.message||String(err));}
